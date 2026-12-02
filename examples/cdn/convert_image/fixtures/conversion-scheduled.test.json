@@ -1,31 +1,22 @@
 {
-  "appType": "proxy-wasm",
-  "description": "All conditions met — extension png in list, valid User-Agent — Image-Format: image/avif set; empty body causes graceful decode failure (logs 'cannot load image')",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "png is in FORMATS_TO_TRANSFORM: the image is re-encoded as AVIF",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/convert_image.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/418.png",
+    "url": "https://example.com/frog.png",
     "headers": {
-      "host": "example.com",
-      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
-    },
-    "body": ""
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
+    }
   },
-  "response": {
-    "headers": {
-      "content-type": "image/png"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.extension": "png"
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

@@ -1,31 +1,22 @@
 {
-  "appType": "proxy-wasm",
-  "description": "User-Agent matches IGNORED_UA_LIST substring — app does not schedule conversion",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "A crawler in IGNORED_UA_LIST gets the original jpg",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/convert_image.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/photo.jpg",
+    "url": "https://example.com/frog.jpg",
     "headers": {
-      "host": "example.com",
-      "User-Agent": "Googlebot/2.1 (+http://www.google.com/bot.html)"
-    },
-    "body": ""
+      "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)"
+    }
   },
-  "response": {
-    "headers": {
-      "content-type": "image/jpeg"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.extension": "jpg"
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

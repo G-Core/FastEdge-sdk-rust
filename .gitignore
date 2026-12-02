@@ -12,8 +12,12 @@ target/
 
 .vscode/
 
-# FastEdge debugger artifacts
-**/.fastedge-debug/
+# FastEdge debugger artifacts; a CDN resource file is part of the example
+**/.fastedge-debug/*
+!**/.fastedge-debug/fastedge-cdn-resource.test.json
+
+# An example's test sandbox
+**/fastedge-test/node_modules/
 
 # build artifacts
 **/*.wasm
@@ -21,6 +25,7 @@ target/
 # example project lock files
 examples/**/pnpm-lock.yaml
 examples/**/package-lock.json
+!examples/**/fastedge-test/package-lock.json
 examples/**/livetest.config.json
 
 # Doc-generator failure artifacts — rejected/preamble-leaked claude -p

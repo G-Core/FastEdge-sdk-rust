@@ -18,8 +18,9 @@ jobs:
         with:
           submodules: recursive
 
+      # 1.99.0 until a proxy-wasm release links on Rust 1.100+ (CDN apps fail with `_initialize` defined twice)
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.99.0
         with:
           targets: wasm32-wasip1, wasm32-wasip2
 
@@ -47,5 +48,20 @@ jobs:
             [ -f "$dir/Cargo.toml" ] || continue
             echo "::group::$dir"
             (cd "$dir" && cargo build --release --locked --target wasm32-wasip2)
+            echo "::endgroup::"
+          done
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test examples (fastedge-test)
+        run: |
+          for pkg in examples/*/*/fastedge-test/package.json examples/*/*/*/fastedge-test/package.json; do
+            [ -f "$pkg" ] || continue
+            dir=$(dirname "$pkg")
+            echo "::group::$dir"
+            (cd "$dir" && npm ci && npm test)
             echo "::endgroup::"
           done
