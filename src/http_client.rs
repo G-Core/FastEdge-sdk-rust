@@ -107,18 +107,22 @@ impl TryFrom<(&Parts, &Body)> for http_client::Request {
     fn try_from((parts, body): (&Parts, &Body)) -> Result<Self, Self::Error> {
         let method = to_http_client_method(&parts.method)?;
 
-        let headers = parts
-            .headers
-            .iter()
+        let mut headers = Vec::with_capacity(parts.headers.len());
+        for (name, value) in parts.headers.iter() {
             // `to_str` rejects obs-text (bytes >= 0x80), e.g. UTF-8 in headers copied
             // from the incoming request. Don't panic on it.
-            .map(|(name, value)| {
-                (
-                    name.to_string(),
-                    String::from_utf8_lossy(value.as_bytes()).into_owned(),
-                )
-            })
-            .collect::<Vec<(String, String)>>();
+            let val = String::from_utf8_lossy(value.as_bytes()).into_owned();
+            if name == ::http::header::CONTENT_TYPE {
+                if let Some(existing) = headers
+                    .iter_mut()
+                    .find(|(k, _): &&mut (String, String)| k.eq_ignore_ascii_case("content-type"))
+                {
+                    existing.1 = val;
+                    continue;
+                }
+            }
+            headers.push((name.to_string(), val));
+        }
 
         Ok(http_client::Request {
             method,
@@ -170,6 +174,24 @@ mod tests {
                 ("x-name".to_string(), "café".to_string()),
                 ("x-latin1".to_string(), "caf\u{fffd}".to_string()),
             ]
+        );
+    }
+
+    #[test]
+    fn request_deduplicates_content_type_keeping_last() {
+        let (parts, body) = ::http::Request::builder()
+            .uri("http://example.com/")
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("content-type", "application/json")
+            .body(Body::empty())
+            .unwrap()
+            .into_parts();
+
+        let req = http_client::Request::try_from((&parts, &body)).unwrap();
+
+        assert_eq!(
+            req.headers,
+            vec![("content-type".to_string(), "application/json".to_string())]
         );
     }
 }
