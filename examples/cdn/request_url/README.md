@@ -41,3 +41,15 @@ set-query: page=2&limit=10
 ```
 
 The filter rewrites `request.path` to `/new-path` and `request.query` to `page=2&limit=10` before the request reaches the origin.
+
+## Test it
+
+```sh
+cd fastedge-test
+npm install
+npm test    # builds the app, then runs every fixture
+```
+
+- `fixtures/*.test.json` are the scenarios. Their origin is the debugger's built-in responder, which answers with the request it got as JSON. Open a fixture in the FastEdge debugger (or VS Code) to step through it.
+- Only `set-url` changes where the request goes; `set-host`, `set-path` and `set-query` change the properties but not the upstream request.
+- Build with Rust 1.99 or older for now: CDN apps do not link on Rust 1.100+ until the next proxy-wasm release.

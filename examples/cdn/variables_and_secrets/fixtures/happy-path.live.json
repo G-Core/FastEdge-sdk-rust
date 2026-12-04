@@ -1,8 +1,0 @@
-{
-  "expected": {
-    "logs": [
-      "USERNAME: cdn-test-user",
-      "PASSWORD: cdn-test-secret"
-    ]
-  }
-}

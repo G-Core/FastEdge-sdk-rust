@@ -1,21 +1,17 @@
 {
-  "appType": "proxy-wasm",
-  "description": "No X-API-Key header — returns 401 with WWW-Authenticate challenge",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "No X-API-Key header: 401 with a WWW-Authenticate challenge",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/api_key.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "api.example.com"
-    },
-    "body": ""
+    "url": "https://api.example.com/v1/items"
+  },
+  "origin": {
+    "url": "built-in"
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

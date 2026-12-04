@@ -1,21 +1,17 @@
 {
-  "appType": "proxy-wasm",
-  "description": "LARGE_CONFIG set — adds x-config-size header with byte count",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "LARGE_CONFIG set: the origin gets its size in x-config-size",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/large_env_variable.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "url": "built-in"
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

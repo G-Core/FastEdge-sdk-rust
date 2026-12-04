@@ -49,6 +49,14 @@ cargo build --release
 # Output: target/wasm32-wasip1/release/properties.wasm
 ```
 
-## Notes
+## Test it
 
-`fixtures/force-server-properties.json` is a visual-debugger configuration file (no `.test.json` extension), not a test fixture. It is used to seed server-side properties when running the app in the FastEdge visual debugger.
+```sh
+cd fastedge-test
+npm install
+npm test    # builds the app, then runs every fixture
+```
+
+- `fixtures/*.test.json` are the scenarios. The URL gives the `request.*` properties and the `client` preset gives the geo ones; `force-server-properties` sets the geo properties explicitly instead. `fixtures/origin/` stands in for your origin. Open a fixture in the FastEdge debugger (or VS Code) to step through it.
+- Only the `?url=` override changes where the request goes; `?host=` and `?path=` change the properties but not the upstream request.
+- Build with Rust 1.99 or older for now: CDN apps do not link on Rust 1.100+ until the next proxy-wasm release.

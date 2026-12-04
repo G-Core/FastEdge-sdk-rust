@@ -1,22 +1,20 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Wrong API key — returns 403 Forbidden",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Wrong API key: 403 Forbidden",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/api_key.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
+    "url": "https://api.example.com/v1/items",
     "headers": {
-      "host": "api.example.com",
-      "X-API-Key": "wrong-key-99999"
-    },
-    "body": ""
+      "x-api-key": "wrong-key-99999"
+    }
+  },
+  "origin": {
+    "url": "built-in"
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

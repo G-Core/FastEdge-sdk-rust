@@ -1,8 +1,0 @@
-{
-  "expected": {
-    "bodyContains": "App must be called with query parameters",
-    "headers": {
-      "content-type": "application/json"
-    }
-  }
-}

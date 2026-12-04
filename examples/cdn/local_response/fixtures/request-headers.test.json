@@ -1,0 +1,19 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "The app answers 251 from on_http_request_headers; the origin is never reached",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/local_response.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
+  }
+}

@@ -1,28 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Origin returns 500 error — sets Cache-Control: no-store regardless of content type",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com",
-      "x-debugger-status": "500"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Origin answers 500: Cache-Control: no-store whatever the content type",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
   },
-  "response": {
-    "headers": {
-      "content-type": "text/html"
-    },
-    "body": "<html><body>Internal Server Error</body></html>"
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 500,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "<html><body>Internal Server Error</body></html>"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

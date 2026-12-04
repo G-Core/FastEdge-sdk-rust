@@ -1,26 +1,25 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Upstream returns text/markdown — converted to HTML with BASE path prefix",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com",
-      "content-type": "text/markdown",
-      "x-debugger-content": "body-only"
-    },
-    "body": "# Hello World\n\nThis is a **markdown** document.\n\n- Item 1\n- Item 2\n"
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "The origin returns Markdown: it is converted to HTML (BASE is prepended to request.path, which does not reroute)",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/md2html.wasm"
   },
-  "properties": {
-    "request.path": "/readme.md"
+  "request": {
+    "url": "https://example.com/readme.md",
+    "headers": {
+      "accept-encoding": "gzip"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "headers": {
+        "content-type": "text/markdown; charset=utf-8"
+      },
+      "bodyFile": "origin/readme.md"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

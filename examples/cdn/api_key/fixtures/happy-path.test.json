@@ -1,28 +1,20 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Valid API key — request passes through with X-API-Key header stripped",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "api.example.com",
-      "X-API-Key": "test-api-key-12345"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Valid API key: the request reaches the origin with X-API-Key stripped (the built-in origin echoes what it received)",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/api_key.wasm"
   },
-  "response": {
+  "request": {
+    "url": "https://api.example.com/v1/items",
     "headers": {
-      "content-type": "application/json"
-    },
-    "body": "{\"status\": \"ok\"}"
+      "x-api-key": "test-api-key-12345"
+    }
+  },
+  "origin": {
+    "url": "built-in"
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

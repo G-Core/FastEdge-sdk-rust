@@ -15,3 +15,14 @@ Validates JWT tokens on incoming requests using the proxy-wasm ABI. Checks the `
 3. Decodes and validates the JWT signature
 4. Checks the `exp` claim against the current time
 5. Returns 401/403 for missing/invalid/expired tokens, or continues the request if valid
+
+## Test it
+
+```sh
+cd fastedge-test
+npm install
+npm test    # builds the app, then runs every fixture
+```
+
+- `fixtures/*.test.json` are the scenarios and `fixtures/.env` sets the `secret` the tokens are signed with. Open a fixture in the FastEdge debugger (or VS Code) to step through it.
+- Build with Rust 1.99 or older for now: CDN apps do not link on Rust 1.100+ until the next proxy-wasm release.

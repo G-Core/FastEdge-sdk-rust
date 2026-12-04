@@ -1,0 +1,18 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "?url= rewrites request.url and reroutes the request; ?path= and ?host= are applied but do not reroute",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/properties.wasm"
+  },
+  "request": {
+    "url": "https://example.com/test.txt?url=https://example.com/rewritten.txt&path=/ignored.txt&host=other.example.com"
+  },
+  "client": {
+    "preset": "de"
+  },
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
+  }
+}

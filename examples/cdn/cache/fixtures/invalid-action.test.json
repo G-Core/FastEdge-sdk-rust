@@ -1,26 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Unsupported action — returns error listing supported actions",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.query": "action=bogus&key=mykey"
-  },
-  "response": {
-    "headers": {
-      "content-type": "text/plain"
-    },
-    "body": "upstream response"
-  },
-  "logLevel": 2,
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Unsupported action: error listing the supported actions",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/cache.wasm"
+  },
+  "request": {
+    "url": "https://example.com/?action=bogus&key=mykey"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "upstream response"
+    }
   }
 }

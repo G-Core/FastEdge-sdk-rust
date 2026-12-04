@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pretest": "cargo build --release --locked --target wasm32-wasip1 --manifest-path ../Cargo.toml",
+    "test": "node --test app.test.mjs"
+  },
+  "devDependencies": {
+    "@gcoredev/fastedge-test": "0.4.0"
+  }
+}

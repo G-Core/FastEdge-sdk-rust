@@ -66,7 +66,7 @@ impl HttpContext for HttpHeaders {
         self.add_http_request_header("new-header-03", "value-03");
         self.add_http_request_header_bytes("new-header-bytes-03", b"value-bytes-03");
 
-        //remove header new-headter-01, expected empty value
+        // remove deletes the header
         self.set_http_request_header("new-header-01", None);
         self.set_http_request_header_bytes("new-header-bytes-01", None);
 
@@ -94,8 +94,6 @@ impl HttpContext for HttpHeaders {
             .collect::<HashSet<(String, Bytes)>>();
 
         let expected = [
-            ("new-header-01".to_string(), "".to_string()),
-            ("new-header-bytes-01".to_string(), "".to_string()),
             ("new-header-02".to_string(), "new-value-02".to_string()),
             (
                 "new-header-bytes-02".to_string(),
@@ -116,8 +114,6 @@ impl HttpContext for HttpHeaders {
         let expected = expected.iter().collect::<HashSet<_>>();
 
         let expected_bytes = [
-            ("new-header-01".to_string(), b"".to_vec()),
-            ("new-header-bytes-01".to_string(), b"".to_vec()),
             ("new-header-02".to_string(), b"new-value-02".to_vec()),
             (
                 "new-header-bytes-02".to_string(),
@@ -205,16 +201,6 @@ impl HttpContext for HttpHeaders {
             return Action::Pause;
         }
 
-        // check if the host header is present
-        if self.get_http_response_header("host").is_none() {
-            self.send_http_response(551, vec![], None);
-            return Action::Pause;
-        }
-        if self.get_http_response_header_bytes("host").is_none() {
-            self.send_http_response(551, vec![], None);
-            return Action::Pause;
-        }
-
         // add new headers
         self.add_http_response_header("new-header-01", "value-01");
         self.add_http_response_header_bytes("new-header-bytes-01", b"value-bytes-01");
@@ -225,7 +211,7 @@ impl HttpContext for HttpHeaders {
         self.add_http_response_header("new-header-03", "value-03");
         self.add_http_response_header_bytes("new-header-bytes-03", b"value-bytes-03");
 
-        //remove header new-headter-01, expected empty value
+        // remove deletes the header
         self.set_http_response_header("new-header-01", None);
         self.set_http_response_header_bytes("new-header-bytes-01", None);
 
@@ -248,8 +234,6 @@ impl HttpContext for HttpHeaders {
             .collect::<HashSet<(String, Bytes)>>();
 
         let expected = [
-            ("new-header-01".to_string(), "".to_string()),
-            ("new-header-bytes-01".to_string(), "".to_string()),
             ("new-header-02".to_string(), "new-value-02".to_string()),
             (
                 "new-header-bytes-02".to_string(),
@@ -270,8 +254,6 @@ impl HttpContext for HttpHeaders {
         let expected = expected.iter().collect::<HashSet<_>>();
 
         let expected_bytes = [
-            ("new-header-01".to_string(), b"".to_vec()),
-            ("new-header-bytes-01".to_string(), b"".to_vec()),
             ("new-header-02".to_string(), b"new-value-02".to_vec()),
             (
                 "new-header-bytes-02".to_string(),

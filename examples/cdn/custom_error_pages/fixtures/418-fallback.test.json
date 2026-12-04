@@ -1,17 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Origin returns 418 — no specific image/message, falls back to generic 4xx template",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "x-debugger-status": "418",
-      "x-debugger-content": "status-only"
-    },
-    "body": ""
-  },
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Origin answers 418: no 418 image or message, falls back to the 4xx ones",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/custom_error_pages.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 418,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "origin error 418\n"
+    }
   }
 }

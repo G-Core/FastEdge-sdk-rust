@@ -1,20 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Valid request with host header - exercises header add/set/remove operations",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "response": {
-    "headers": {},
-    "body": ""
-  },
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Adds, sets and removes request and response headers, checking each step",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/headers.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "Hello from the origin\n"
+    }
   }
 }

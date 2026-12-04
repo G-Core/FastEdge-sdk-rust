@@ -1,0 +1,16 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "set-url rewrites request.url: the origin is asked for the new path and query",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/request_url.wasm"
+  },
+  "request": {
+    "url": "https://example.com/original-path?page=1",
+    "headers": {
+      "set-url": "https://example.com/new-path?page=2"
+    }
+  },
+  "origin": {
+    "url": "built-in"
+  }
+}

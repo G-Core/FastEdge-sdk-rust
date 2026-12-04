@@ -1,0 +1,13 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "No set-* headers: the request reaches the origin unchanged, with its URL parts as request-* headers",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/request_url.wasm"
+  },
+  "request": {
+    "url": "https://example.com/original-path?page=1"
+  },
+  "origin": {
+    "url": "built-in"
+  }
+}

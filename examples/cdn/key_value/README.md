@@ -90,3 +90,15 @@ If a required parameter is missing or the KV operation fails, the app responds w
 - The app requires query parameters to run.
 - If `action` is omitted, it defaults to `get`.
 - The code uses `fastedge::proxywasm::key_value::Store` and `proxy_wasm` lifecycle hooks to operate on the KV store.
+
+## Test it
+
+```sh
+cd fastedge-test
+npm install
+npm test    # builds the app, then runs every fixture and the CDN resource
+```
+
+- `fixtures/*.test.json` are the scenarios; `fixtures/stores/kv/mystore.json` is the `mystore` KV store they read. Open a fixture in the FastEdge debugger (or VS Code) to step through it; the debugger takes KV stores from the repository root, so start it with `FASTEDGE_STORES_ROOT` set to this folder.
+- `.fastedge-debug/fastedge-cdn-resource.test.json` runs the app on both response hooks of a CDN resource. When you deploy, point it at your real origin and attach the KV store.
+- Build with Rust 1.99 or older for now: CDN apps do not link on Rust 1.100+ until the next proxy-wasm release.

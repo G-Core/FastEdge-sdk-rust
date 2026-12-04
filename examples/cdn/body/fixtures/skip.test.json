@@ -1,17 +1,24 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Request body without 'Client' - passes through unchanged",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Neither body contains 'Client': both pass through unchanged",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/body.wasm"
+  },
   "request": {
     "method": "POST",
-    "url": "http://fastedge-builtin.debug",
+    "url": "https://example.com/messages",
     "headers": {
-      "content-type": "text/plain",
-      "x-debugger-content": "body-only"
+      "content-type": "text/plain"
     },
     "body": "Hello World, this is a test message"
   },
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "Hello World, here is your reply"
+    }
   }
 }

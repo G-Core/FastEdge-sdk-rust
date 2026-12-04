@@ -1,26 +1,26 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Country code DE - redirects to Germany-specific origin",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Client in Germany: routed to the DE origin",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/geo_redirect.wasm"
   },
-  "properties": {
-    "request.country": "DE",
-    "request.host": "example.com",
-    "request.path": "/test"
+  "request": {
+    "url": "https://example.com/test"
+  },
+  "client": {
+    "preset": "de"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "Hello from the origin\n"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

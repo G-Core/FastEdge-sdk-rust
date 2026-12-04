@@ -1,23 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Unknown content type — falls back to default 10-minute public cache",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Unknown content type: the default 10-minute public cache",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/data.csv",
-    "headers": {
-      "host": "example.com",
-      "content-type": "text/csv",
-      "x-debugger-content": "body-only"
-    },
-    "body": "col1,col2\nval1,val2"
+    "url": "https://example.com/data.csv"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/csv"
+      },
+      "body": "col1,col2\nval1,val2"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

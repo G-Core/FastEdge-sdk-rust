@@ -1,14 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Origin returns 200 OK — no error page, response passes through unchanged",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {},
-    "body": ""
-  },
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Origin answers 200: no error page, the response passes through unchanged",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/custom_error_pages.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "Hello from the origin\n"
+    }
   }
 }

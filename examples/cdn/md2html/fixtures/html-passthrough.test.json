@@ -1,26 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Upstream returns text/html — no conversion, passed through unchanged",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com",
-      "content-type": "text/html",
-      "x-debugger-content": "body-only"
-    },
-    "body": "<html><body>Already HTML</body></html>"
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "The origin returns HTML: it passes through unchanged",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/md2html.wasm"
   },
-  "properties": {
-    "request.path": "/page.html"
+  "request": {
+    "url": "https://example.com/page.html"
+  },
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

@@ -1,0 +1,27 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "custom_error_pages on the response hooks in front of an origin that answers 404 (deploying asks for the real origin)",
+  "apps": {
+    "custom_error_pages": {
+      "wasm": "../target/wasm32-wasip1/release/custom_error_pages.wasm"
+    }
+  },
+  "main": {
+    "hooks": {
+      "onResponseHeaders": "custom_error_pages",
+      "onResponseBody": "custom_error_pages"
+    },
+    "origin": {
+      "builtIn": {
+        "status": 404,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "origin error 404\n"
+      }
+    }
+  },
+  "request": {
+    "url": "https://example.com/missing"
+  }
+}

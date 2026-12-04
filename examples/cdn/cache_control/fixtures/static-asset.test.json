@@ -1,23 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Image response — sets long-lived immutable cache for static assets",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Image response: a static asset, cached for a year as immutable",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/logo.png",
-    "headers": {
-      "host": "example.com",
-      "content-type": "image/png",
-      "x-debugger-content": "body-only"
-    },
-    "body": ""
+    "url": "https://example.com/logo.png"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "image/png"
+      },
+      "body": ""
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

@@ -1,0 +1,27 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "log_time on the request and response header hooks (deploying asks for the real origin)",
+  "apps": {
+    "log_time": {
+      "wasm": "../target/wasm32-wasip1/release/log_time.wasm"
+    }
+  },
+  "main": {
+    "hooks": {
+      "onRequestHeaders": "log_time",
+      "onResponseHeaders": "log_time"
+    },
+    "origin": {
+      "builtIn": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "OK"
+      }
+    }
+  },
+  "request": {
+    "url": "https://example.com/"
+  }
+}

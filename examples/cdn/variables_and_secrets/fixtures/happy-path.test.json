@@ -1,18 +1,17 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Reads USERNAME env var and PASSWORD secret, forwards as request headers",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Reads the USERNAME variable and the PASSWORD secret from fixtures/.env and forwards them as request headers",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/variables_and_secrets.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {},
-    "body": ""
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "url": "built-in"
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

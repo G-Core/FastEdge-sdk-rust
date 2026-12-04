@@ -1,0 +1,19 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Path /600: 400 for a status code of 600 or more",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/custom.wasm"
+  },
+  "request": {
+    "url": "https://example.com/600"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "Hello from the origin\n"
+    }
+  }
+}

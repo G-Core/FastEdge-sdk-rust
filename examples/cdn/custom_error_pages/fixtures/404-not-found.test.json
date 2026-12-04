@@ -1,17 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Origin returns 404 Not Found — custom error page with specific image and message",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "x-debugger-status": "404",
-      "x-debugger-content": "status-only"
-    },
-    "body": ""
-  },
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Origin answers 404: error page with its own image and message",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/custom_error_pages.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "origin error 404\n"
+    }
   }
 }

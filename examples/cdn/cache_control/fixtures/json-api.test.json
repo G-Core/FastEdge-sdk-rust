@@ -1,27 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "JSON API response with API_MAX_AGE=0 — sets no-cache, no-store for API data",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/api/data",
-    "headers": {
-      "host": "api.example.com"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "JSON API response with API_MAX_AGE=0: no-cache, no-store",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
   },
-  "response": {
-    "headers": {
-      "content-type": "application/json"
-    },
-    "body": "{\"items\": []}"
+  "request": {
+    "url": "https://example.com/api/data"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"items\": []}"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

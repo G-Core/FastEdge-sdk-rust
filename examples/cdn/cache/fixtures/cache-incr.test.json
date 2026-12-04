@@ -1,26 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Cache incr operation — calls proxy_cache_incr host function (runner gap expected)",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.query": "action=incr&key=hits&delta=1"
-  },
-  "response": {
-    "headers": {
-      "content-type": "text/plain"
-    },
-    "body": "upstream response"
-  },
-  "logLevel": 2,
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Cache incr: a missing key starts at 0",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/cache.wasm"
+  },
+  "request": {
+    "url": "https://example.com/?action=incr&key=hits&delta=1"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "upstream response"
+    }
   }
 }

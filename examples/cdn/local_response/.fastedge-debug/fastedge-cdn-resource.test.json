@@ -1,0 +1,49 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "local_response on one hook per path, so each hook's local response can be seen",
+  "apps": {
+    "local_response": {
+      "wasm": "../target/wasm32-wasip1/release/local_response.wasm"
+    }
+  },
+  "main": {
+    "hooks": {
+      "onRequestHeaders": "local_response"
+    },
+    "origin": {
+      "builtIn": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "OK"
+      }
+    }
+  },
+  "rules": [
+    {
+      "name": "request-body",
+      "match": "^/request-body",
+      "hooks": {
+        "onRequestBody": "local_response"
+      }
+    },
+    {
+      "name": "response-headers",
+      "match": "^/response-headers",
+      "hooks": {
+        "onResponseHeaders": "local_response"
+      }
+    },
+    {
+      "name": "response-body",
+      "match": "^/response-body",
+      "hooks": {
+        "onResponseBody": "local_response"
+      }
+    }
+  ],
+  "request": {
+    "url": "https://example.com/"
+  }
+}

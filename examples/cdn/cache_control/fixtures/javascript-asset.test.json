@@ -1,23 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "JavaScript file — treated as static asset with immutable cache",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "JavaScript file: a static asset, cached for a year as immutable",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/app.js",
-    "headers": {
-      "host": "example.com",
-      "content-type": "application/javascript",
-      "x-debugger-content": "body-only"
-    },
-    "body": "console.log('hello');"
+    "url": "https://example.com/app.js"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/javascript"
+      },
+      "body": "console.log('hello');"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }
