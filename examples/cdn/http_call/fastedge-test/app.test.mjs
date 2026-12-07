@@ -18,7 +18,7 @@ const expected = {
     assert.ok(logs.includes("state: 0"));
     assert.ok(logs.some((l) => l.startsWith("Dispatched http call with token id:")));
     assert.ok(logs.some((l) => /^Received http call response with token id: \d+, num_headers: [1-9]/.test(l)));
-    assert.ok(logs.includes('Response headers: ["content-type: application/json"]'));
+    assert.ok(logs.includes('Response headers: ["content-type: application/json",":status: 200"]'));
     assert.ok(logs.includes("HTTP call response was received successfully, resuming request."));
   },
 };

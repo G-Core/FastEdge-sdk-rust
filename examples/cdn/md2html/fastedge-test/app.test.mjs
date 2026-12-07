@@ -8,7 +8,7 @@ import { runConfig, createResource, assertLog, assertNoLog } from "@gcoredev/fas
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const fixtures = here("../fixtures/");
-const origin = (file) => readFileSync(`${fixtures}origin/${file}`, "utf8");
+const origin = (file) => readFileSync(`${fixtures}origin/repo/main/${file}`, "utf8");
 
 const html =
   "<!DOCTYPE html><html><body><h1>Hello World</h1>\n" +

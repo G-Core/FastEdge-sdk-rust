@@ -26,6 +26,7 @@ const expected = {
   "expired-token": rejected(403, /^Token expired$/, "Token expired"),
   "invalid-token": rejected(403, /^Could not decode token /, "Token is invalid"),
   "missing-auth-header": rejected(401, /^No Authorization header$/, "No auth header"),
+  "not-bearer": rejected(403, /^Token not found$/, "Auth header doesn't contain token"),
   "missing-secret": rejected(500, /^App misconfigured$/, "'secret' param not set"),
 };
 

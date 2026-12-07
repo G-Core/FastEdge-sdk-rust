@@ -49,8 +49,7 @@ test("a value set by one request is read by the next", async () => {
   }
 });
 
-// The app sets `response.status` in onResponseBody, after the status has gone out, so the
-// write is ignored and errors arrive as 200, not the 500 the README promises.
-test("no-query-params: errors return status 500", { todo: "response.status cannot change in onResponseBody" }, async () => {
-  assert.equal((await run("no-query-params")).finalResponse.status, 500);
+// Errors are written in onResponseBody, after the status has gone out: the origin's status stays.
+test("no-query-params: an error keeps the origin's status", async () => {
+  assert.equal((await run("no-query-params")).finalResponse.status, 200);
 });

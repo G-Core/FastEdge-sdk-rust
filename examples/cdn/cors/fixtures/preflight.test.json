@@ -8,7 +8,6 @@
     "method": "OPTIONS",
     "url": "https://api.example.com/api/data",
     "headers": {
-      ":method": "OPTIONS",
       "origin": "https://app.example.com",
       "access-control-request-method": "POST",
       "access-control-request-headers": "Content-Type, Authorization, X-Custom-Header"

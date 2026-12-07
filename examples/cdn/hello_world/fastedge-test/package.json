@@ -6,6 +6,6 @@
     "test": "node --test app.test.mjs"
   },
   "devDependencies": {
-    "@gcoredev/fastedge-test": "0.4.0"
+    "@gcoredev/fastedge-test": "0.4.1"
   }
 }

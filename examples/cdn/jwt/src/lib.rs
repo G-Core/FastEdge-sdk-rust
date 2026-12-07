@@ -66,7 +66,9 @@ impl HttpContext for HttpHeaders {
         };
 
 
-        let Some(bearer) = Bearer::decode(&header) else {
+        // Bearer::decode checks the scheme only in debug builds: check it here.
+        let is_bearer = value.get(..7).is_some_and(|scheme| scheme.eq_ignore_ascii_case("Bearer "));
+        let Some(bearer) = is_bearer.then(|| Bearer::decode(&header)).flatten() else {
             println!("Auth header doesn't contain token");
             self.send_http_response(FORBIDDEN, vec![], Some(b"Token not found"));
             return Action::Pause;

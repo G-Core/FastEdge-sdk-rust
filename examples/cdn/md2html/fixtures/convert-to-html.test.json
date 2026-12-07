@@ -1,6 +1,6 @@
 {
   "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
-  "description": "The origin returns Markdown: it is converted to HTML (BASE is prepended to request.path, which does not reroute)",
+  "description": "The origin returns Markdown: it is converted to HTML (BASE is prepended to request.path)",
   "wasm": {
     "path": "target/wasm32-wasip1/release/md2html.wasm"
   },
@@ -15,7 +15,7 @@
       "headers": {
         "content-type": "text/markdown; charset=utf-8"
       },
-      "bodyFile": "origin/readme.md"
+      "bodyFile": "origin/repo/main/readme.md"
     }
   },
   "dotenv": {

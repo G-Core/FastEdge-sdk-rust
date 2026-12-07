@@ -19,7 +19,7 @@ Unlike the [key_value](../key_value/) example there is no `store` parameter: the
 | `?action=purge` | Delete every key owned by this app; returns the number deleted. |
 | `?action=purgePrefix&prefix=<prefix>` | Delete this app's keys starting with `prefix`; returns the number deleted. |
 
-Defaults to `action=get` when `action` is omitted. All responses are JSON; errors return status 500 with `{"error": "..."}`.
+Defaults to `action=get` when `action` is omitted. All responses are JSON; errors replace the body with `{"error": "..."}` and keep the origin's status (the body is written in `onResponseBody`, after the status has gone out).
 
 ```sh
 curl 'https://<your-app>/?action=set&key=hits&value=0&ttl=60000'

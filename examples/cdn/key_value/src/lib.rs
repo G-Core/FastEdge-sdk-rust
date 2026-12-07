@@ -224,10 +224,6 @@ impl KvStoreContext {
 
     fn send_error(&self, msg: &str, body_size: usize) {
         println!("{}", msg);
-        self.set_property(
-            vec!["response.status"],
-            Some(b"500"),
-        );
         let error_body = json!({"error": msg}).to_string();
         self.set_http_response_body(0, body_size, error_body.as_bytes());
     }

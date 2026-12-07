@@ -46,9 +46,8 @@ for (const file of readdirSync(fixtures).filter((f) => f.endsWith(".test.json"))
   });
 }
 
-// The app writes the `request.path` property, but only a `request.url` write changes where
-// the request goes, so the origin still gets /landing and answers 404.
-test("existing-cookie-a: the origin serves the variant A page", { todo: "the request.path write does not reroute" }, async () => {
+// The app's `request.path` write sends the request to the variant's page.
+test("existing-cookie-a: the origin serves the variant A page", async () => {
   const { finalResponse: response } = await runConfig(fixtures + "existing-cookie-a.test.json", { appType: "proxy-wasm" });
   assert.equal(response.status, 200);
   assert.match(response.body, /Variant A page/);

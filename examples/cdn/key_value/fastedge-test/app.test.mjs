@@ -16,8 +16,6 @@ const answers = (json, log) => (response, logs) => {
   assert.equal(response.headers["content-type"], "application/json");
   assert.deepEqual(JSON.parse(response.body), json);
   if (log) assert.ok(logs.includes(log), `logs "${log}"`);
-  // The app also sets response.status to 500 on an error, but in onResponseBody that write is
-  // ignored (as on the edge), so the status is not asserted.
 };
 
 const found = answers({ store: "mystore", action: "get", key: "mykey", response: "myvalue" });

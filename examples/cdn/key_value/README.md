@@ -77,7 +77,7 @@ A successful response looks like this:
 }
 ```
 
-If a required parameter is missing or the KV operation fails, the app responds with an error payload:
+If a required parameter is missing or the KV operation fails, the app replaces the body with an error payload; the status stays the origin's (the body is written in `onResponseBody`, after the status has gone out):
 
 ```json
 {

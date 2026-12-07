@@ -21,7 +21,7 @@
         "headers": {
           "content-type": "text/markdown; charset=utf-8"
         },
-        "bodyFile": "../fixtures/origin/readme.md"
+        "bodyFile": "../fixtures/origin/repo/main/readme.md"
       }
     }
   },
