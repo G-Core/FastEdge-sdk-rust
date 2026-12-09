@@ -85,15 +85,12 @@ impl HttpContext for HttpBody {
         let Some(body_bytes) = self.get_http_response_body(0, body_size) else {
             return Action::Continue;
         };
-        let Ok(md) = String::from_utf8(body_bytes) else {
-            return Action::Continue;
-        };
+        // Content-Type is already text/html, so never pass the original body
+        // through: decode invalid UTF-8 lossily and sanitize it like the rest.
+        let md = String::from_utf8_lossy(&body_bytes);
 
-        let parser = Parser::new_ext(
-            md.as_str(),
-            Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES,
-        )
-        .map(sanitize);
+        let parser =
+            Parser::new_ext(&md, Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES).map(sanitize);
         let mut html = String::new();
         html.push_str("<!DOCTYPE html><html><body>");
         pulldown_cmark::html::push_html(&mut html, parser);
