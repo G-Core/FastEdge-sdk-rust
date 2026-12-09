@@ -19,7 +19,7 @@ GET /data?id=1  →  cache miss  →  forward to ORIGIN_HOST/data?id=1  →  cac
 GET /data?id=1  →  cache hit   →  return cached body                                   →  200 (x-cache: hit)
 ```
 
-Cache key is `cache:<path>?<query>`. Only 2xx responses from the origin are cached — error responses pass through without being stored. A cache hit returns the origin's status and headers, plus `x-cache: hit`. `Set-Cookie` and hop-by-hop headers (`Connection`, `Keep-Alive`, `Transfer-Encoding`, `Content-Length`) are not stored, so a cookie set for one user is never replayed to another.
+Cache key is `cache:v2:<path>?<query>`. The `v2` keeps entries in the current format apart from raw bodies stored under `cache:` by older versions of this example, which could otherwise be misread as status and headers. Only 2xx responses from the origin are cached — error responses pass through without being stored. A cache hit returns the origin's status and headers, plus `x-cache: hit`. `Set-Cookie`, `Content-Length`, hop-by-hop headers (`Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`) and any header named in `Connection` are not stored, so a cookie set for one user is never replayed to another.
 
 Each entry is stored as `<status>\n<name>: <value>\n…\n\n<body>`. An entry that does not decode, for example one written by an older version of this app, is treated as a miss.
 
@@ -30,8 +30,8 @@ These change the cache, so they need `Authorization: Bearer <ADMIN_TOKEN>`. With
 | Route | Effect |
 |---|---|
 | `GET /purge` | Purge every cached key (204) |
-| `GET /purge/<path_and_query>` | Purge keys starting with `cache:/<path_and_query>` (204) |
-| `GET /delete/<path_and_query>` | Delete the key `cache:/<path_and_query>` (204) |
+| `GET /purge/<path_and_query>` | Purge keys starting with `cache:v2:/<path_and_query>` (204) |
+| `GET /delete/<path_and_query>` | Delete the key `cache:v2:/<path_and_query>` (204) |
 
 A `cache-ttl-ms` request header overrides `CACHE_TTL_MS` only on requests that carry the admin token; other callers always get the configured TTL.
 

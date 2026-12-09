@@ -15,8 +15,8 @@ HTTP I/O still uses the async `wstd` client.
 
 Admin routes (handled before any origin call) need `Authorization: Bearer <ADMIN_TOKEN>`:
   GET /purge                   — purge all cached keys
-  GET /purge/<path_and_query>  — purge keys whose cache key starts with cache:/<path_and_query>
-  GET /delete/<path_and_query> — delete the key cache:/<path_and_query>
+  GET /purge/<path_and_query>  — purge keys whose cache key starts with cache:v2:/<path_and_query>
+  GET /delete/<path_and_query> — delete the key cache:v2:/<path_and_query>
 The `cache-ttl-ms` request header overrides the TTL only on requests with that token.
 
 Environment variables:
@@ -36,6 +36,11 @@ use anyhow::anyhow;
 use fastedge::{cache, secret};
 use wstd::http::body::Body;
 use wstd::http::{Client, Request, Response};
+
+/// Cache keys are `cache:v2:<path_and_query>`. The version keeps entries in the
+/// current format apart from raw bodies stored under `cache:` by older versions
+/// of this app, which could otherwise be misread as status and headers.
+const KEY_PREFIX: &str = "cache:v2:";
 
 #[wstd::http_server]
 async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
@@ -85,7 +90,7 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
             .body(Body::empty())?);
     }
     if let Some(prefix) = path_and_query.strip_prefix("/purge/") {
-        let prefix = format!("cache:/{prefix}");
+        let prefix = format!("{KEY_PREFIX}/{prefix}");
         let deleted = cache::purge_prefix(&prefix)?;
         println!("purge prefix '{prefix}': {deleted} keys removed");
         return Ok(Response::builder()
@@ -94,7 +99,7 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
     }
 
     if let Some(prefix) = path_and_query.strip_prefix("/delete/") {
-        let prefix = format!("cache:/{prefix}");
+        let prefix = format!("{KEY_PREFIX}/{prefix}");
         cache::delete(&prefix)?;
         println!("prefix '{prefix}': removed");
         return Ok(Response::builder()
@@ -102,7 +107,7 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
             .body(Body::empty())?);
     }
 
-    let cache_key = format!("cache:{path_and_query}");
+    let cache_key = format!("{KEY_PREFIX}{path_and_query}");
 
     // Return cached response if available. An entry that does not decode
     // (for example one stored by an older version of this app) is a miss.
