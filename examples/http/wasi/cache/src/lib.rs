@@ -210,22 +210,40 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// Headers that are not stored with a cached response: Set-Cookie belongs to
-/// the user who caused the miss, and the others describe one connection or
-/// one message encoding, not the resource.
+/// the user who caused the miss, the hop-by-hop ones (RFC 9110 §7.6.1) describe
+/// one connection, and Content-Length / x-cache are set for each response.
 const UNCACHED_HEADERS: &[&str] = &[
     "set-cookie",
     "connection",
     "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "proxy-connection",
+    "te",
+    "trailer",
     "transfer-encoding",
+    "upgrade",
     "content-length",
     "x-cache",
 ];
 
 /// Stores a response as `<status>\n<name>: <value>\n...\n\n<body>`.
 fn encode_entry(status: u16, headers: &[(String, String)], body: &[u8]) -> Vec<u8> {
+    // Fields named in Connection are hop-by-hop for this response too.
+    let connection_fields: Vec<String> = headers
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("connection"))
+        .flat_map(|(_, value)| value.split(','))
+        .map(|field| field.trim().to_ascii_lowercase())
+        .filter(|field| !field.is_empty())
+        .collect();
+
     let mut entry = format!("{status}\n");
     for (name, value) in headers {
-        if !UNCACHED_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
+        let name_lower = name.to_ascii_lowercase();
+        if !UNCACHED_HEADERS.contains(&name_lower.as_str())
+            && !connection_fields.contains(&name_lower)
+        {
             entry.push_str(&format!("{name}: {value}\n"));
         }
     }
