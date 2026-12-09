@@ -70,11 +70,19 @@ fn main(_req: Request<Body>) -> Result<Response<Body>> {
             .map_err(Error::msg);
     }
 
+    // Never return or log a secret's value: report only its length and whether
+    // the current and effective values are the same.
+    let (value, effective_at_value) = (
+        value.unwrap_or_default(),
+        effective_at_value.unwrap_or_default(),
+    );
     Response::builder()
         .status(StatusCode::OK)
         .body(Body::from(format!(
-            "get={:?}\nget_efective_at={:?}\n",
-            value, effective_at_value
+            "get=set ({} bytes)\nget_effective_at=set ({} bytes)\nsame={}\n",
+            value.len(),
+            effective_at_value.len(),
+            value == effective_at_value
         )))
         .map_err(Error::msg)
 }

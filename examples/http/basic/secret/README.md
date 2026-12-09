@@ -12,7 +12,7 @@ On every request, the handler:
 2. If the secret is missing (returned as `None`), returns **404**.
 3. Calls `secret::get_effective_at("SECRET", <unix_ts>)` — retrieves the secret value effective at the current Unix timestamp, demonstrating the rotation/versioning API.
 4. If that value is also missing, returns **404**.
-5. On success, returns **200** with both values in the body (Debug format).
+5. On success, returns **200** with the length of both values and whether they are the same. Secret values are never returned.
 
 ## APIs used
 
@@ -29,7 +29,7 @@ On every request, the handler:
 
 | Variant | HTTP response | Meaning |
 |---|---|---|
-| `Ok(Some(value))` | 200 with body | Secret found |
+| `Ok(Some(value))` | 200 with body | Secret found (body reports its length, not its value) |
 | `Ok(None)` | 404 empty | Secret name is valid but not set |
 | `Err(AccessDenied)` | 403 empty | App is not permitted to read this secret |
 | `Err(Other(msg))` | 403 with `msg` body | Other denial with a human-readable message |
@@ -46,11 +46,9 @@ cargo build --release
 
 | Scenario | Secret `SECRET` | Response status | Response body |
 |---|---|---|---|
-| Happy path | `"my-value"` | 200 | `get=Some("my-value")\nget_efective_at=Some("my-value")\n` |
+| Happy path | `"my-value"` | 200 | `get=set (8 bytes)\nget_effective_at=set (8 bytes)\nsame=true\n` |
 | Secret not set | (absent) | 404 | (empty) |
 | Access denied | — | 403 | (empty) |
-
-> **Note:** The response body contains a typo in the field name (`get_efective_at` instead of `get_effective_at`). This is a known cosmetic issue in the source.
 
 ## Local testing
 
