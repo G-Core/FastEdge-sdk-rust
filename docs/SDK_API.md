@@ -8,8 +8,6 @@ Reference for the `fastedge` crate. Covers the handler macros, body type, outbou
 
 ### Cargo.toml
 
-The current crate version is `0.4.0` (from `[workspace.package]` in the repository's `Cargo.toml`).
-
 For `#[wstd::http_server]` (recommended):
 
 ```toml
@@ -25,7 +23,7 @@ For `#[fastedge::http]` (basic):
 
 ```toml
 [dependencies]
-fastedge = "0.4.0"
+fastedge = "0.4.5"
 anyhow   = "1"
 
 [lib]
@@ -147,13 +145,15 @@ fn <name>(req: fastedge::http::Request<fastedge::body::Body>) -> anyhow::Result<
 **Requirements:**
 
 - Accepts exactly one parameter of type `Request<Body>`.
-- Returns `Result<Response<Body>>`. Any `Result` whose error implements `Into<Box<dyn std::error::Error>>` (such as `anyhow::Result`) is accepted.
+- Returns `Result<Response<Body>, E>`, where `E` implements `std::fmt::Display` (`anyhow::Result` is the typical choice).
 - The function name is not significant; `main` is conventional.
 - Build target: `wasm32-wasip1`.
 
 **Error handling:**
 
-If the function returns `Err(e)`, the macro converts it to an HTTP `500 Internal Server Error` response with the error message as the body. No panic occurs.
+If the function returns `Err(e)`, the macro converts it to an HTTP `500 Internal Server Error` response with the generic body `Internal Server Error`. The error itself is printed to stdout (the application log) and is never sent to the client, because it may contain internal details such as backend addresses or queries. No panic occurs.
+
+If the incoming request cannot be decoded, or the returned response cannot be encoded, the response is also an HTTP `500` with the body `http request decode error` or `http response encode error` respectively.
 
 **Example — minimal handler:**
 
@@ -223,6 +223,8 @@ pub struct Body { /* private fields */ }
 | `Body::from(value: &'static [u8])`         | `application/octet-stream`  |                                                                    |
 | `Body::empty()`                            | `text/plain; charset=utf-8` | Zero-length body                                                   |
 | `Body::try_from(value: serde_json::Value)` | `application/json`          | Requires `json` feature; returns `Result<Body, serde_json::Error>` |
+
+`Body` also implements `Default`, which is equivalent to `Body::empty()`.
 
 ```rust
 use fastedge::body::Body;
@@ -302,11 +304,13 @@ Sends a synchronous outbound HTTP request to a backend service and returns the r
 
 **Supported methods:** `GET`, `POST`, `PUT`, `DELETE`, `HEAD`, `PATCH`, `OPTIONS`. Any other method returns `Err(Error::UnsupportedMethod)`.
 
+Header values that are not valid UTF-8 are converted lossily (invalid bytes become `U+FFFD`) rather than causing a failure.
+
 **Errors:**
 
 - `Error::UnsupportedMethod` — the request method is not in the supported set.
 - `Error::BindgenHttpError` — the host runtime rejected or failed the request.
-- `Error::InvalidBody` — the response body could not be decoded.
+- `Error::InvalidBody` — the response could not be assembled from the backend's reply.
 
 ```rust,no_run
 use anyhow::Result;
@@ -401,23 +405,23 @@ fn fetch(uri: &str) -> Result<String, Error> {
 
 ## Feature Flags
 
-| Flag        | Default  | Effect                                                                             |
-| ----------- | -------- | ---------------------------------------------------------------------------------- |
-| `proxywasm` | enabled  | Enables the `fastedge::proxywasm` module for ProxyWasm ABI compatibility           |
+| Flag        | Default  | Effect                                                                            |
+| ----------- | -------- | --------------------------------------------------------------------------------- |
+| `proxywasm` | enabled  | Enables the `fastedge::proxywasm` module for ProxyWasm ABI compatibility          |
 | `json`      | disabled | Enables `Body::try_from(serde_json::Value)` and adds `serde_json` as a dependency |
 
 Enable non-default features in `Cargo.toml`:
 
 ```toml
 [dependencies]
-fastedge = { version = "0.4.0", features = ["json"] }
+fastedge = { version = "0.4.5", features = ["json"] }
 ```
 
 Disable the default `proxywasm` feature if you do not need it:
 
 ```toml
 [dependencies]
-fastedge = { version = "0.4.0", default-features = false }
+fastedge = { version = "0.4.5", default-features = false }
 ```
 
 ---
