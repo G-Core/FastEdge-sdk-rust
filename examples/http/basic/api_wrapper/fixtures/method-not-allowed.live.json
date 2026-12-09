@@ -2,7 +2,7 @@
   "expected": {
     "status": 405,
     "headers": {
-      "allow": "GET, HEAD"
+      "allow": "POST"
     },
     "body": "This method is not allowed\n"
   }

@@ -35,14 +35,14 @@ Demonstrates how to wrap multiple outbound API calls in a single FastEdge edge f
 
 ## Request format
 
-Send a GET or HEAD request with the password in the `Authorization` header:
+Send a POST request with the password in the `Authorization` header:
 
 ```
-GET / HTTP/1.1
+POST / HTTP/1.1
 Authorization: <your-password>
 ```
 
-Only `GET` and `HEAD` are accepted; any other method returns `405 Method Not Allowed` with an `Allow: GET, HEAD` header.
+Only `POST` is accepted; any other method, including `GET` and `HEAD`, returns `405 Method Not Allowed` with an `Allow: POST` header. Each call toggles the device, so it must not be reachable through a safe method that browsers, crawlers or retries may repeat.
 
 ## Response summary
 
@@ -63,7 +63,7 @@ cargo build --release
 
 ## App flow
 
-1. Validate HTTP method (GET / HEAD only)
+1. Validate HTTP method (POST only)
 2. Read `PASSWORD` env var — 500 if missing
 3. Check `Authorization` header matches `PASSWORD` — 403 if missing or wrong
 4. Read `DEVICE` and `TOKEN` env vars — 500 if missing
