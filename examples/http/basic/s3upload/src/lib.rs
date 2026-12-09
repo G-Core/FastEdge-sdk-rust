@@ -8,6 +8,9 @@ use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 use std::{collections::HashMap, env};
 use url::Url;
 
+/// Longest object name accepted from the caller.
+const MAX_NAME_LEN: usize = 255;
+
 #[fastedge::http]
 fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
     match req.method() {
@@ -51,6 +54,11 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
         }
         Some(i) => i,
     };
+    if !is_valid_name(fname) {
+        return Response::builder()
+            .status(StatusCode::BAD_REQUEST)
+            .body(Body::from("Invalid object name\n"));
+    }
     if req.body().is_empty() {
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
@@ -66,7 +74,12 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
     match env::var("MAX_FILE_SIZE").ok() {
         None => {}
         Some(l) => match l.parse::<usize>() {
-            Err(_) => {}
+            // A malformed limit must not silently disable the check.
+            Err(_) => {
+                return Response::builder()
+                    .status(StatusCode::INTERNAL_SERVER_ERROR)
+                    .body(Body::from("App misconfigured\n"));
+            }
             Ok(v) => {
                 if content.len() > v {
                     let msg = format!("File exceeds allowed limit of {} bytes\n", v);
@@ -128,7 +141,11 @@ fn prepare_s3(fname: &str) -> anyhow::Result<(Url, String)> {
     let region = env::var("REGION")?;
     let base_hostname = env::var("BASE_HOSTNAME")?;
     let bucket = env::var("BUCKET")?;
-    let scheme = env::var("SCHEME").unwrap_or_else(|_| "http".to_string());
+    let scheme = env::var("SCHEME").unwrap_or_else(|_| "https".to_string());
+    anyhow::ensure!(
+        scheme == "https" || scheme == "http",
+        "SCHEME must be https or http"
+    );
 
     /* set S3 request params */
     let host = region.clone() + "." + base_hostname.as_str();
@@ -141,4 +158,16 @@ fn prepare_s3(fname: &str) -> anyhow::Result<(Url, String)> {
     let signed_url = action.sign(Duration::from_secs(60 * 60));
 
     Ok((signed_url, host))
+}
+
+/// Accepts a flat object name of ASCII letters, digits, `.`, `-` and `_`.
+/// Slashes, percent-escapes and leading dots are rejected, so a caller cannot
+/// pick a key outside the flat namespace this example writes to.
+fn is_valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_NAME_LEN
+        && !name.starts_with('.')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
