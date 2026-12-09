@@ -492,6 +492,8 @@ impl HttpContext for MyApp {
 - **`request.url` with a host** (`https://other.example.com/x`) or **`request.host`**, written in `on_http_request_headers` **before cache**: the request goes straight to that address and **every later callback is skipped** — after-cache `on_http_request_headers`, `on_http_request_body`, and both response callbacks. The new address receives the client's `Host` header. A `request.host` value without a scheme is sent over `http`. This is how the platform works: an app that reroutes before cache must not rely on its later callbacks for that request.
 - **The same writes in `on_http_request_headers` after cache:** the request goes to the new address and the later callbacks run. The new address receives the `Host` header set in the CDN resource's host header option, over `https`.
 - **`request.url` without a host** (`/new?x=1`) written before cache is ignored.
+- **Unresolvable or private hosts:** before cache, a `request.url` or `request.host` write whose host does not resolve, or resolves to a private address, is ignored. The request goes to the configured origin and the later callbacks run.
+- **Combined writes before cache:** `request.path` and `request.query` written together with `request.url` or `request.host` apply to the new address. Response headers added in the same `on_http_request_headers` still reach the client.
 
 ## Host Services for CDN Apps
 
@@ -596,16 +598,16 @@ pub fn purge() -> Result<u64, Error>
 pub fn purge_prefix(prefix: &str) -> Result<u64, Error>
 ```
 
-| Function                                            | Return Type                      | Description                                                                 |
-| --------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------- |
-| `get(key: &str)`                                    | `Result<Option<Vec<u8>>, Error>` | Get the value for a key; `None` if the key does not exist                   |
-| `set(key: &str, value: &[u8], ttl_ms: Option<u64>)` | `Result<(), Error>`              | Set a value with an optional expiry; `None` means no expiry                 |
-| `delete(key: &str)`                                 | `Result<(), Error>`              | Delete a key; a no-op if the key does not exist                             |
-| `exists(key: &str)`                                 | `Result<bool, Error>`            | Test whether a key exists                                                   |
+| Function                                            | Return Type                      | Description                                                                  |
+| --------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| `get(key: &str)`                                    | `Result<Option<Vec<u8>>, Error>` | Get the value for a key; `None` if the key does not exist                    |
+| `set(key: &str, value: &[u8], ttl_ms: Option<u64>)` | `Result<(), Error>`              | Set a value with an optional expiry; `None` means no expiry                  |
+| `delete(key: &str)`                                 | `Result<(), Error>`              | Delete a key; a no-op if the key does not exist                              |
+| `exists(key: &str)`                                 | `Result<bool, Error>`            | Test whether a key exists                                                    |
 | `incr(key: &str, delta: i64)`                       | `Result<i64, Error>`             | Atomically increment (or decrement) an integer value; returns the new value |
-| `expire(key: &str, ttl_ms: u64)`                    | `Result<bool, Error>`            | Set or update a key's expiry; `false` if the key does not exist             |
-| `purge()`                                           | `Result<u64, Error>`             | Delete all cache entries owned by the calling application                   |
-| `purge_prefix(prefix: &str)`                        | `Result<u64, Error>`             | Delete all cache entries whose key begins with `prefix`                     |
+| `expire(key: &str, ttl_ms: u64)`                    | `Result<bool, Error>`            | Set or update a key's expiry; `false` if the key does not exist              |
+| `purge()`                                           | `Result<u64, Error>`             | Delete all cache entries owned by the calling application                    |
+| `purge_prefix(prefix: &str)`                        | `Result<u64, Error>`             | Delete all cache entries whose key begins with `prefix`                      |
 
 `purge()` and `purge_prefix()` both return the number of keys that were deleted.
 
