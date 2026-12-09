@@ -197,7 +197,7 @@ fn admin_access(req: &Request<Body>) -> AdminAccess {
         .headers()
         .get("authorization")
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "));
+        .and_then(bearer_token);
     match provided {
         Some(token) if constant_time_eq(token.as_bytes(), expected.as_bytes()) => {
             AdminAccess::Granted
@@ -281,4 +281,12 @@ fn decode_entry(entry: &[u8]) -> Option<CachedResponse<'_>> {
         headers,
         body,
     })
+}
+
+/// The token of a `Bearer` Authorization value; the scheme is case-insensitive.
+fn bearer_token(value: &str) -> Option<&str> {
+    let (scheme, token) = value.split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then(|| token.trim_start())
 }

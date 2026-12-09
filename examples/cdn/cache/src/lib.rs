@@ -307,7 +307,7 @@ fn admin_access(authorization: Option<&str>) -> AdminAccess {
         Ok(Some(token)) if !token.is_empty() => token,
         _ => return AdminAccess::Disabled,
     };
-    match authorization.and_then(|v| v.strip_prefix("Bearer ")) {
+    match authorization.and_then(bearer_token) {
         Some(token) if constant_time_eq(token.as_bytes(), &expected) => AdminAccess::Granted,
         _ => AdminAccess::Denied,
     }
@@ -319,4 +319,12 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
         return false;
     }
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// The token of a `Bearer` Authorization value; the scheme is case-insensitive.
+fn bearer_token(value: &str) -> Option<&str> {
+    let (scheme, token) = value.split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then(|| token.trim_start())
 }
