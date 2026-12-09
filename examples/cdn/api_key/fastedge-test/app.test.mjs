@@ -19,7 +19,8 @@ const rejected = (status, body, headers = {}) => ({ finalResponse: response }) =
 const expected = {
   "happy-path": (result) => {
     assert.equal(result.finalResponse.status, 200);
-    // The built-in origin echoes the request it received: the key is not forwarded.
+    // The built-in origin echoes the request it received: the key is not forwarded. (On the edge
+    // the origin gets an empty x-api-key header; the debugger drops it.)
     const echo = JSON.parse(result.finalResponse.body);
     assert.equal(echo.requestUrl, "https://api.example.com/v1/items");
     assert.equal(echo.reqHeaders["x-api-key"], undefined);
