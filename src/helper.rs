@@ -36,7 +36,9 @@ pub(crate) fn deserialize_list(bytes: &[u8]) -> Option<Vec<&[u8]>> {
     if count > bytes.len() / 5 {
         return None;
     }
-    let mut list = Vec::with_capacity(count);
+    // Reserve fallibly: a huge malformed count must not abort the guest.
+    let mut list = Vec::new();
+    list.try_reserve_exact(count).ok()?;
     let mut p = 4 + count * 4;
     for n in 0..count {
         let size = read_u32(4 + n * 4)?;

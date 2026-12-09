@@ -16,8 +16,8 @@ Removed three ways a host reply or an app error could leak internals or trap the
 - The sorted-set decoders' `> size_of::<f64>()` check (empty members) is a separate FAST-43 correctness item and is left unchanged here.
 
 ### Changes
-- `derive/src/lib.rs` — generic 500 body, error logged with `println!`; doc comment updated
-- `src/helper.rs` — bounds-checked `deserialize_list`, tests for empty, truncated and oversized lists
+- `derive/src/lib.rs` — generic 500 body, error written to stdout with an ignored-on-failure `write_fmt` (a failed log write must not trap the guest before the response); doc comment updated
+- `src/helper.rs` — bounds-checked `deserialize_list` with a fallible `try_reserve_exact` for the item vector, tests for empty, truncated and oversized lists
 - `src/proxywasm/key_value.rs` — callers propagate an invalid list as `Error::Other`
 - `src/proxywasm/dictionary.rs`, `src/proxywasm/utils.rs` — return `Result<_, u32>` instead of panicking; docs updated
 - `fastedge-plugin-source/.generation-config.md`, `context/architecture/SDK_ARCHITECTURE.md`, `context/reference/ERROR_CODES.md` — new error and signature behavior

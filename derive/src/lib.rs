@@ -172,8 +172,13 @@ pub fn http(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     Err(error) => {
                         // The error may hold internal details (backend
                         // addresses, queries, ...): log it, but return only a
-                        // generic message to the client.
-                        println!("handler error: {}", error);
+                        // generic message to the client. Write to stdout
+                        // fallibly: a failed log write must not trap the
+                        // guest before the response is returned.
+                        let _ = ::std::io::Write::write_fmt(
+                            &mut ::std::io::stdout(),
+                            format_args!("handler error: {}\n", error),
+                        );
                         return internal_error("Internal Server Error");
                     }
                 };
