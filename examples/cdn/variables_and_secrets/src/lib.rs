@@ -50,10 +50,13 @@ impl HttpContext for VariablesContext {
             .unwrap_or_default();
 
         println!("USERNAME: {}", username);
-        // WARNING: Secrets are stored and retrieved as plaintext. Never log secret values
-        // in production code — platform logs are visible to operators and may be persisted.
-        // This line is shown for demonstration only; remove it in any real application.
-        println!("PASSWORD: {}", password);
+        // Never log a secret's value: platform logs are visible to operators and may be
+        // persisted. Log only whether it is set.
+        if password.is_empty() {
+            println!("PASSWORD: not set");
+        } else {
+            println!("PASSWORD: set ({} bytes)", password.len());
+        }
 
         self.add_http_request_header("x-env-username", &username);
         // WARNING: Forwarding a secret in a request header exposes it to the upstream origin

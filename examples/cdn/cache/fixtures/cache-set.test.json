@@ -1,11 +1,14 @@
 {
   "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
-  "description": "Cache set with a 60 s TTL",
+  "description": "Cache set operation with TTL: calls proxy_cache_set host function with the admin token",
   "wasm": {
     "path": "target/wasm32-wasip1/release/cache.wasm"
   },
   "request": {
-    "url": "https://example.com/?action=set&key=mykey&value=myvalue&ttl=60000"
+    "url": "https://example.com/?action=set&key=mykey&value=myvalue&ttl=60000",
+    "headers": {
+      "authorization": "Bearer test-admin-token"
+    }
   },
   "origin": {
     "builtIn": {
@@ -15,5 +18,9 @@
       },
       "body": "upstream response"
     }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
   }
 }

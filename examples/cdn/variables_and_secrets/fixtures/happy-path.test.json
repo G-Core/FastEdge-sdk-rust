@@ -1,6 +1,6 @@
 {
   "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
-  "description": "Reads the USERNAME variable and the PASSWORD secret from fixtures/.env and forwards them as request headers",
+  "description": "Reads the USERNAME variable and the PASSWORD secret from fixtures/.env, logs whether the secret is set and forwards both as request headers",
   "wasm": {
     "path": "target/wasm32-wasip1/release/variables_and_secrets.wasm"
   },

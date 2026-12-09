@@ -1,6 +1,6 @@
 {
   "appType": "http-wasm",
-  "description": "Slot 0 with default secret name — current and effective values returned",
+  "description": "Slot 0 with default secret name — set flags and lengths returned, no secret values",
   "request": {
     "method": "GET",
     "path": "/",

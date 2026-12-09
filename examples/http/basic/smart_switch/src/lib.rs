@@ -1,6 +1,8 @@
 /*
 Example app to demonstrate how to wrap several API calls into single edge app.
-This example gets device status from SmartThings API and toggles it
+This example gets device status from SmartThings API and toggles it.
+Toggling changes device state, so only POST is accepted: GET and HEAD must stay
+safe to repeat (retries, prefetches and crawlers would otherwise flip the device).
 App needs following env vars to be set:
 PASSWORD - password to check user's permissions, simplest form of authentication
 DEVICE - device ID in SmartThings
@@ -20,8 +22,8 @@ const API_BASE: &str = "https://api.smartthings.com/v1/devices/";
 #[fastedge::http]
 fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
     match req.method() {
-        &Method::GET | &Method::HEAD => (),
-        _ => return Response::builder().status(StatusCode::METHOD_NOT_ALLOWED).header(header::ALLOW, "GET, HEAD").body(Body::from("This method is not allowed\n"))
+        &Method::POST => (),
+        _ => return Response::builder().status(StatusCode::METHOD_NOT_ALLOWED).header(header::ALLOW, "POST").body(Body::from("This method is not allowed\n"))
     };
 
     let Ok(expected_pass) = env::var("PASSWORD") else {

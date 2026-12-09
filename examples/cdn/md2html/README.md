@@ -16,6 +16,13 @@ Uses three CDN triggers:
 2. **on_response_headers** — detects `text/plain` or `text/markdown` responses and sets `Content-Type` to `text/html`
 3. **on_response_body** — parses the Markdown body and converts it to HTML using pulldown-cmark
 
+## Safety
+
+The rendered page is served from the CDN resource's origin, so the Markdown is treated as untrusted:
+
+- Raw HTML in the document (`<script>`, `<img onerror=…>`, …) is shown as escaped text, not passed through.
+- Link and image URLs may only be `http`, `https`, `mailto` or relative; any other scheme (`javascript:`, `data:`, …) is replaced with `#`.
+
 ## Test it
 
 ```sh

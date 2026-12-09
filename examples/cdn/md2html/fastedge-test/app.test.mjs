@@ -33,6 +33,18 @@ const expected = {
     assertLog(request, "URL modified: /readme.md -> /repo/main/readme.md");
     assert.equal(request.output.request.headers["accept-encoding"], undefined);
   },
+  "unsafe-markdown": ({ finalResponse: response }) => {
+    // Raw HTML is escaped; a javascript: link becomes "#", an https link is kept.
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["content-type"], "text/html");
+    assert.equal(
+      response.body,
+      "<!DOCTYPE html><html><body><h1>Title</h1>\n" +
+        "&lt;script&gt;alert(1)&lt;/script&gt;\n" +
+        '<p>Text &lt;img src=x onerror=alert(2)&gt; and <a href="#">link</a> and <a href="https://example.com/">ok</a>.</p>\n' +
+        "</body></html>",
+    );
+  },
   "html-passthrough": ({ finalResponse: response, hookResults }) => {
     assert.equal(response.status, 200);
     assert.equal(response.headers["content-type"], "text/html; charset=utf-8");

@@ -16,6 +16,13 @@ const rejected = (status, body, log) => (result) => {
   assert.ok(logs(result).includes(log), `logs "${log}"`);
 };
 
+/** 403 "Invalid token": the token is never echoed; the reason is logged. */
+const invalid = (result) => {
+  assert.equal(result.finalResponse.status, 403);
+  assert.equal(result.finalResponse.body, "Invalid token");
+  assert.ok(logs(result).some((l) => l.startsWith("Token is invalid: ")), "logs the reason");
+};
+
 // One expectation per fixture file: a fixture without one fails the suite.
 const expected = {
   "valid-token": (result) => {
@@ -24,7 +31,16 @@ const expected = {
     assert.ok(logs(result).includes("Token ok"));
   },
   "expired-token": rejected(403, /^Token expired$/, "Token expired"),
-  "invalid-token": rejected(403, /^Could not decode token /, "Token is invalid"),
+  "invalid-token": invalid,
+  "not-yet-valid": invalid,
+  "unexpected-audience": invalid,
+  "claims-missing-issuer": invalid,
+  "claims-wrong-audience": invalid,
+  "claims-ok": (result) => {
+    assert.equal(result.finalResponse.status, 200);
+    assert.equal(result.finalResponse.body, "OK"); // the origin's body
+    assert.ok(logs(result).includes("Token ok"));
+  },
   "missing-auth-header": rejected(401, /^No Authorization header$/, "No auth header"),
   "not-bearer": rejected(403, /^Token not found$/, "Auth header doesn't contain token"),
   "missing-secret": rejected(500, /^App misconfigured$/, "'secret' param not set"),

@@ -1,0 +1,22 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Markdown with raw HTML and a javascript: link: HTML escaped, link neutralised",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/md2html.wasm"
+  },
+  "request": {
+    "url": "https://example.com/unsafe.md"
+  },
+  "origin": {
+    "builtIn": {
+      "headers": {
+        "content-type": "text/markdown; charset=utf-8"
+      },
+      "body": "# Title\n\n<script>alert(1)</script>\n\nText <img src=x onerror=alert(2)> and [link](javascript:alert(3)) and [ok](https://example.com/).\n"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

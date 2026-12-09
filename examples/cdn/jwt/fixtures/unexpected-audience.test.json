@@ -1,0 +1,26 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "JWT issued for another audience while JWT_AUDIENCE is not set: returns 403",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/jwt.wasm"
+  },
+  "request": {
+    "url": "https://example.com",
+    "headers": {
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJhdWQiOiJvdGhlci1zZXJ2aWNlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.6bHysUniUuuK1dZEtvqyDp50UF1fhcNsHkXep1NjUSM"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

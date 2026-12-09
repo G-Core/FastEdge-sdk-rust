@@ -1,11 +1,14 @@
 {
   "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
-  "description": "Cache incr: a missing key starts at 0",
+  "description": "Cache incr operation: calls proxy_cache_incr host function with the admin token",
   "wasm": {
     "path": "target/wasm32-wasip1/release/cache.wasm"
   },
   "request": {
-    "url": "https://example.com/?action=incr&key=hits&delta=1"
+    "url": "https://example.com/?action=incr&key=hits&delta=1",
+    "headers": {
+      "authorization": "Bearer test-admin-token"
+    }
   },
   "origin": {
     "builtIn": {
@@ -15,5 +18,9 @@
       },
       "body": "upstream response"
     }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
   }
 }

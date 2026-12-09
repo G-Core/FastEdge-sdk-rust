@@ -20,6 +20,13 @@ const cached = (cacheControl, vary) => ({ finalResponse: response, hookResults }
   ]);
 };
 
+/** The origin's own Cache-Control forbids shared caching: it is kept as it is. */
+const kept = (cacheControl) => ({ finalResponse: response, hookResults }) => {
+  assert.equal(response.status, 200);
+  assert.equal(response.headers["cache-control"], cacheControl);
+  assert.deepEqual(hookResults.onResponseHeaders.logs.map((l) => l.message), [`Cache-Control: kept origin value '${cacheControl}'`]);
+};
+
 const html = "public, max-age=3600, must-revalidate";
 const immutable = "public, max-age=31536000, immutable";
 const noCache = "no-cache, no-store, must-revalidate";
@@ -33,6 +40,8 @@ const expected = {
   "xml-api": cached(noCache, "Accept, Authorization"),
   "api-max-age-set": cached("private, max-age=120, must-revalidate", "Accept, Authorization"),
   "unknown-content-type": cached("public, max-age=600"),
+  "origin-no-store": kept("No-Store"),
+  "origin-private": kept("private, max-age=60"),
   "error-status": ({ finalResponse: response, hookResults }) => {
     assert.equal(response.status, 500);
     assert.equal(response.headers["cache-control"], "no-store");

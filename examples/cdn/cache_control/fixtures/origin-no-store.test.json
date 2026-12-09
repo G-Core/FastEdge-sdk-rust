@@ -1,0 +1,24 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Static asset the origin marked no-store (any case): origin Cache-Control kept, not made public",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
+  },
+  "request": {
+    "url": "https://example.com/logo.png"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "No-Store"
+      },
+      "body": ""
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

@@ -1,8 +1,8 @@
 {
   "appType": "http-wasm",
-  "description": "POST method — expects 405 with Allow header and body",
+  "description": "GET method — expects 405 with Allow header and body",
   "request": {
-    "method": "POST",
+    "method": "GET",
     "path": "/",
     "headers": {},
     "body": ""

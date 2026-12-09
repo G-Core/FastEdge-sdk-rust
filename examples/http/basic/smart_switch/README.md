@@ -2,7 +2,7 @@
 
 # Smart Switch (Basic HTTP)
 
-Demonstrates **outbound HTTP composition** on the edge: a single GET request to this app triggers two SmartThings API calls (status fetch + toggle command) before returning a result.
+Demonstrates **outbound HTTP composition** on the edge: a single POST request to this app triggers two SmartThings API calls (status fetch + toggle command) before returning a result.
 
 Uses the **legacy sync handler** (`#[fastedge::http]`, `wasm32-wasip1`). For new apps prefer the async WASI handler.
 
@@ -10,7 +10,7 @@ Uses the **legacy sync handler** (`#[fastedge::http]`, `wasm32-wasip1`). For new
 
 ## What it does
 
-1. Rejects non-GET/HEAD requests with `405 Method Not Allowed`.
+1. Rejects anything but POST with `405 Method Not Allowed` (`Allow: POST`). Each call toggles the device, so it must not be reachable through GET or HEAD, which browsers, crawlers and retries may repeat.
 2. Requires an `Authorization` header matching the `PASSWORD` env var — returns `403` if missing or wrong.
 3. Calls the SmartThings API to fetch the current switch state (`on`/`off`).
 4. Sends a toggle command (`on`→`off` or `off`→`on`).
@@ -48,7 +48,7 @@ cargo build --release
 
 | Request | `Authorization` header | Result |
 |---|---|---|
-| `POST /` (any non-GET/HEAD) | any | `405` — `Allow: GET, HEAD` |
-| `GET /` | absent | `403` — `No auth header` |
-| `GET /` | wrong value | `403` — empty body |
-| `GET /` | correct password | `204` on success; `5xx` if SmartThings API unavailable |
+| `GET /`, `HEAD /` (any non-POST) | any | `405` — `Allow: POST` |
+| `POST /` | absent | `403` — `No auth header` |
+| `POST /` | wrong value | `403` — empty body |
+| `POST /` | correct password | `204` on success; `5xx` if SmartThings API unavailable |

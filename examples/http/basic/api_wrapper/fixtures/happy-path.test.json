@@ -1,8 +1,8 @@
 {
   "appType": "http-wasm",
-  "description": "Authenticated GET request - retrieves and toggles device status",
+  "description": "Authenticated POST request - retrieves and toggles device status",
   "request": {
-    "method": "GET",
+    "method": "POST",
     "path": "/",
     "headers": {
       "authorization": "test-password"

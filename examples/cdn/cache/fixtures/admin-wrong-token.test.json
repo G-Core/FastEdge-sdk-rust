@@ -1,0 +1,26 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Cache purge with a wrong token: rejected with 401",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache.wasm"
+  },
+  "request": {
+    "url": "https://example.com/?action=purge",
+    "headers": {
+      "authorization": "Bearer wrong-token"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "upstream response"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

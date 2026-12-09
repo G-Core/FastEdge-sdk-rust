@@ -18,7 +18,7 @@ const expected = {
     assert.equal(reqHeaders["x-env-password"], "cdn-test-secret");
     const hook = result.hookResults.onRequestHeaders;
     assertLog(hook, "USERNAME: cdn-test-user");
-    assertLog(hook, "PASSWORD: cdn-test-secret");
+    assertLog(hook, "PASSWORD: set (15 bytes)"); // the value itself is never logged
   },
 };
 

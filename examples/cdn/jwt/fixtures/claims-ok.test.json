@@ -1,0 +1,26 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "JWT_ISSUER and JWT_AUDIENCE set, token has both: request passes through",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/jwt.wasm"
+  },
+  "request": {
+    "url": "https://example.com",
+    "headers": {
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20iLCJhdWQiOiJjZG4tYXBwIiwiZXhwIjo0MTAyNDQ0ODAwfQ.mct6Cf3lrYdaVavhAhAw_wnAXCFy0YcTRs1G73mG2ws"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "./claims"
+  }
+}

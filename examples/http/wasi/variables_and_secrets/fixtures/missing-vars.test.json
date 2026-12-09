@@ -1,6 +1,6 @@
 {
   "appType": "http-wasm",
-  "description": "No env/secret configured — both values fall back to empty string",
+  "description": "No env/secret configured — username is empty and password is reported as not set",
   "request": {
     "method": "GET",
     "path": "/"

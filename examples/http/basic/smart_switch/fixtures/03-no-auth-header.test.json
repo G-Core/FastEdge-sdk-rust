@@ -1,8 +1,8 @@
 {
   "appType": "http-wasm",
-  "description": "GET with PASSWORD env set but no Authorization header → 403 Forbidden",
+  "description": "POST with PASSWORD env set but no Authorization header → 403 Forbidden",
   "request": {
-    "method": "GET",
+    "method": "POST",
     "path": "/"
   },
   "dotenv": {

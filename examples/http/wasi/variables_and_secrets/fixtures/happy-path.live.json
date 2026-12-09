@@ -1,6 +1,0 @@
-{
-  "expected": {
-    "status": 200,
-    "bodyContains": "Username: test-username, Password: test-password"
-  }
-}
