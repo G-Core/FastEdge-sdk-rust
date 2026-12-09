@@ -30,7 +30,9 @@ impl Context for HttpBody {}
 
 impl HttpContext for HttpBody {
     fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
-        self.set_http_request_header("Accept-Encoding", None); // don't want to process gzipped body
+        // Ask for an uncompressed body; the origin may still compress, which
+        // on_http_response_headers checks.
+        self.set_http_request_header("Accept-Encoding", Some("identity"));
         let Ok(base) = env::var("BASE") else {
             println!("BASE is not set - URL is not modified");
             return Action::Continue;
@@ -58,6 +60,15 @@ impl HttpContext for HttpBody {
 
     fn on_http_response_headers(&mut self, _: usize, _: bool) -> Action {
         println!("On response headers");
+        // The body is converted as text, so an encoded (e.g. gzip) body would
+        // be corrupted: pass it through unchanged instead.
+        if let Some(encoding) = self
+            .get_http_response_header("Content-Encoding")
+            .filter(|encoding| !encoding.trim().eq_ignore_ascii_case("identity"))
+        {
+            println!("Response is {} encoded, not converting", encoding);
+            return Action::Continue;
+        }
         if let Some(content_type) = self.get_http_response_header("Content-Type") {
             if content_type.starts_with("text/plain") || content_type.starts_with("text/markdown") {
                 println!("Response is markdown, converting to HTML");

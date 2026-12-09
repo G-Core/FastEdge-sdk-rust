@@ -146,8 +146,13 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
     let mut body = upstream_resp.into_body();
     let body_bytes = body.contents().await?.to_vec();
 
-    // Only cache successful responses
-    if status.is_success() {
+    // Only cache successful responses that the origin allows a shared cache to
+    // store: a `private` or `no-store` response may carry per-user data (e.g. a
+    // session header) that must not be replayed to other callers.
+    let shareable = !headers
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case("cache-control") && forbids_shared_caching(v));
+    if status.is_success() && shareable {
         let entry = encode_entry(status.as_u16(), &headers, &body_bytes);
         cache::set(&cache_key, &entry, Some(ttl_ms))?;
     }
@@ -160,6 +165,15 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
         builder = builder.header(k, v);
     }
     Ok(builder.body(Body::from(body_bytes))?)
+}
+
+/// Whether a `Cache-Control` value contains `private` (with or without a
+/// field list) or `no-store`; directive names are case-insensitive.
+fn forbids_shared_caching(cache_control: &str) -> bool {
+    cache_control.split(',').any(|directive| {
+        let name = directive.split('=').next().unwrap_or("").trim();
+        name.eq_ignore_ascii_case("private") || name.eq_ignore_ascii_case("no-store")
+    })
 }
 
 #[derive(PartialEq)]

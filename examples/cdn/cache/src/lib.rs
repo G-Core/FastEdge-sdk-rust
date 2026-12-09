@@ -61,9 +61,10 @@ const ADMIN_ACTIONS: &[&str] = &["set", "delete", "incr", "expire", "purge", "pu
 
 impl HttpContext for CacheContext {
     fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
+        // Refuse unauthorized admin actions early, before the origin is called.
+        // on_http_response_body checks again, because that is where the action
+        // runs and this hook may not be enabled for the app.
         let authorization = self.get_http_request_header("Authorization");
-        // The token is for this app only: never forward it to the origin.
-        self.set_http_request_header("Authorization", None);
 
         let query = self
             .get_property(vec!["request.query"])
@@ -115,13 +116,33 @@ impl HttpContext for CacheContext {
             .unwrap_or_default();
 
         if query.is_empty() {
-            self.send_error("App must be called with query parameters", body_size);
+            self.send_error(
+                b"500",
+                "App must be called with query parameters",
+                body_size,
+            );
             return Action::Continue;
         }
 
         let params: HashMap<&str, &str> = querystring::querify(&query).into_iter().collect();
 
         let action = params.get("action").copied().unwrap_or("get");
+
+        if ADMIN_ACTIONS.contains(&action) {
+            let authorization = self.get_http_request_header("Authorization");
+            let refused = match admin_access(authorization.as_deref()) {
+                AdminAccess::Granted => None,
+                AdminAccess::Denied => Some((b"401", "Unauthorized")),
+                AdminAccess::Disabled => Some((
+                    b"403",
+                    "Cache administration is disabled: ADMIN_TOKEN is not set",
+                )),
+            };
+            if let Some((status, msg)) = refused {
+                self.send_error(status, msg, body_size);
+                return Action::Continue;
+            }
+        }
 
         let result = match action {
             "get" => self.handle_get(&params),
@@ -141,7 +162,7 @@ impl HttpContext for CacheContext {
         let body = match result {
             Ok(json) => json,
             Err(msg) => {
-                self.send_error(&msg, body_size);
+                self.send_error(b"500", &msg, body_size);
                 return Action::Continue;
             }
         };
@@ -284,11 +305,11 @@ impl CacheContext {
         }
     }
 
-    fn send_error(&self, msg: &str, body_size: usize) {
+    fn send_error(&self, status: &[u8], msg: &str, body_size: usize) {
         println!("{}", msg);
         self.set_property(
             vec!["response.status"],
-            Some(b"500"),
+            Some(status),
         );
         let error_body = json!({"error": msg}).to_string();
         self.set_http_response_body(0, body_size, error_body.as_bytes());

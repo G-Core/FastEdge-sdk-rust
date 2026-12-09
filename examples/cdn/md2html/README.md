@@ -12,8 +12,8 @@ Converts Markdown documents returned by the origin server to HTML using the prox
 
 Uses three CDN triggers:
 
-1. **on_request_headers** — optionally prepends `BASE` to the request path
-2. **on_response_headers** — detects `text/plain` or `text/markdown` responses and sets `Content-Type` to `text/html`
+1. **on_request_headers** — asks the origin for an uncompressed body (`Accept-Encoding: identity`) and optionally prepends `BASE` to the request path
+2. **on_response_headers** — detects `text/plain` or `text/markdown` responses and sets `Content-Type` to `text/html`; a response with a `Content-Encoding` other than `identity` (e.g. gzip) is passed through unchanged
 3. **on_response_body** — parses the Markdown body and converts it to HTML using pulldown-cmark
 
 ## Safety

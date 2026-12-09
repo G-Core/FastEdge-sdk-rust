@@ -31,7 +31,7 @@ Defaults to `action=get` when `action` is omitted. All responses are JSON; error
 | Missing or wrong token | 401 `{"error": "Unauthorized"}` |
 | `ADMIN_TOKEN` secret not set | 403 `{"error": "Cache administration is disabled: ADMIN_TOKEN is not set"}` |
 
-The check runs in `on_http_request_headers`, so a refused request gets a local response and never reaches the origin. The `Authorization` header is removed from every request before it is forwarded, so the token never reaches the origin either.
+The token is checked in `on_http_response_body`, where the action runs, so the cache stays closed even when the app is not enabled on the request-headers hook. When it is enabled, `on_http_request_headers` also refuses the request with a local response, so it never reaches the origin. A granted request is forwarded to the origin with its `Authorization` header: the response hook needs it, and on FastEdge nothing else set in `on_http_request_headers` reaches the later hooks without the client being able to forge it.
 
 ```sh
 curl -H "Authorization: Bearer $ADMIN_TOKEN" 'https://<your-app>/?action=set&key=hits&value=0&ttl=60000'
