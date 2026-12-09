@@ -9,8 +9,10 @@
 //! use fastedge::proxywasm::dictionary;
 //!
 //! // Get a configuration value
-//! if let Some(endpoint) = dictionary::get("api_endpoint") {
-//!     println!("API endpoint: {}", endpoint);
+//! match dictionary::get("api_endpoint") {
+//!     Ok(Some(endpoint)) => println!("API endpoint: {}", endpoint),
+//!     Ok(None) => println!("api_endpoint is not set"),
+//!     Err(status) => println!("dictionary error: status {}", status),
 //! }
 //! ```
 
@@ -24,23 +26,20 @@ use std::ptr::null_mut;
 ///
 /// # Returns
 ///
-/// Returns `Some(value)` if the key exists and the value is valid UTF-8,
-/// or `None` if the key doesn't exist or the value is not valid UTF-8.
-///
-/// # Panics
-///
-/// Panics if an unexpected status code is returned from the host.
+/// Returns `Ok(Some(value))` if the key exists and the value is valid UTF-8,
+/// `Ok(None)` if the key doesn't exist or the value is not valid UTF-8,
+/// or `Err(status)` with the host status code on any other failure.
 ///
 /// # Examples
 ///
 /// ```no_run
 /// use fastedge::proxywasm::dictionary;
 ///
-/// if let Some(timeout) = dictionary::get("timeout_ms") {
+/// if let Ok(Some(timeout)) = dictionary::get("timeout_ms") {
 ///     println!("Timeout: {} ms", timeout);
 /// }
 /// ```
-pub fn get(key: &str) -> Option<String> {
+pub fn get(key: &str) -> Result<Option<String>, u32> {
     let mut return_data: *mut u8 = null_mut();
     let mut return_size: usize = 0;
     unsafe {
@@ -52,13 +51,13 @@ pub fn get(key: &str) -> Option<String> {
                         return_size,
                         return_size,
                     );
-                    String::from_utf8(data).ok()
+                    Ok(String::from_utf8(data).ok())
                 } else {
-                    None
+                    Ok(None)
                 }
             }
-            1 => None,
-            status => panic!("unexpected status: {}", status),
+            1 => Ok(None),
+            status => Err(status),
         }
     }
 }

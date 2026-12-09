@@ -65,6 +65,10 @@ pub enum Error {
     Other(String),
 }
 
+fn invalid_list() -> Error {
+    Error::Other("invalid list returned by host".to_string())
+}
+
 pub struct Store {
     handle: u32,
 }
@@ -157,6 +161,7 @@ impl Store {
                         let data = Vec::from_raw_parts(return_data, return_size, return_size);
 
                         let data: Vec<(Vec<u8>, f64)> = helper::deserialize_list(&data)
+                            .ok_or_else(invalid_list)?
                             .into_iter()
                             .map(|v| {
                                 let mut value = v.to_vec();
@@ -206,6 +211,7 @@ impl Store {
                         let data = Vec::from_raw_parts(return_data, return_size, return_size);
 
                         let data: Vec<String> = helper::deserialize_list(&data)
+                            .ok_or_else(invalid_list)?
                             .into_iter()
                             .map(|v| String::from_utf8_lossy(v).to_string())
                             .collect();
@@ -241,6 +247,7 @@ impl Store {
                         let data = Vec::from_raw_parts(return_data, return_size, return_size);
 
                         let data: Vec<(Vec<u8>, f64)> = helper::deserialize_list(&data)
+                            .ok_or_else(invalid_list)?
                             .into_iter()
                             .map(|v| {
                                 let mut value = v.to_vec();

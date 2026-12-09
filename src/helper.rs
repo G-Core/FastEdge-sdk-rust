@@ -18,24 +18,37 @@
 ///
 /// # Returns
 ///
-/// A vector of byte slices, each representing one item from the serialized list.
-pub(crate) fn deserialize_list(bytes: &[u8]) -> Vec<&[u8]> {
-    let mut list = Vec::new();
-    if bytes.len() < 4 {
-        return list;
+/// A vector of byte slices, each representing one item from the serialized list,
+/// or `None` if the buffer does not hold a complete list in this format (for
+/// example a truncated reply or counts and sizes that point past its end).
+/// An empty buffer is an empty list.
+pub(crate) fn deserialize_list(bytes: &[u8]) -> Option<Vec<&[u8]>> {
+    if bytes.is_empty() {
+        return Some(Vec::new());
     }
-    let size = u32::from_le_bytes(<[u8; 4]>::try_from(&bytes[0..4]).unwrap()) as usize;
-    let mut p = 4 + size * 4;
-    for n in 0..size {
-        let s = 4 + n * 4;
-        assert!(bytes.len() > (s + 4));
-        let size = u32::from_le_bytes(<[u8; 4]>::try_from(&bytes[s..s + 4]).unwrap()) as usize;
-        assert!(bytes.len() > (p + size));
-        let value = &bytes[p..p + size];
-        p += size + 1;
-        list.push(value);
+    let read_u32 = |at: usize| -> Option<usize> {
+        let field = bytes.get(at..at.checked_add(4)?)?;
+        Some(u32::from_le_bytes(field.try_into().ok()?) as usize)
+    };
+    let count = read_u32(0)?;
+    // Every item takes at least 5 bytes (its size and a terminator), so a count
+    // larger than that allows is invalid; this also bounds the allocation.
+    if count > bytes.len() / 5 {
+        return None;
     }
-    list
+    let mut list = Vec::with_capacity(count);
+    let mut p = 4 + count * 4;
+    for n in 0..count {
+        let size = read_u32(4 + n * 4)?;
+        let end = p.checked_add(size)?;
+        // Each value is followed by a one-byte terminator.
+        if end >= bytes.len() {
+            return None;
+        }
+        list.push(&bytes[p..end]);
+        p = end + 1;
+    }
+    Some(list)
 }
 
 #[cfg(test)]
@@ -68,8 +81,37 @@ mod tests {
             b"X".to_vec(),
         ];
         let serialized = serialize_list(list.iter().map(|v| v.as_slice()).collect());
-        let deserialized = deserialize_list(&serialized);
+        let deserialized = deserialize_list(&serialized).unwrap();
         assert_eq!(4, deserialized.len());
         assert_eq!(list, deserialized);
+    }
+
+    #[test]
+    fn test_empty_lists() {
+        assert_eq!(Some(vec![]), deserialize_list(&[]));
+        assert_eq!(Some(vec![]), deserialize_list(&serialize_list(vec![])));
+        let empty_item: &[u8] = b"";
+        assert_eq!(
+            Some(vec![empty_item]),
+            deserialize_list(&serialize_list(vec![empty_item]))
+        );
+    }
+
+    #[test]
+    fn test_invalid_lists() {
+        let valid = serialize_list(vec![b"hello", b"world"]);
+        // Every truncation of a valid list is rejected, never a panic.
+        for len in 1..valid.len() {
+            assert_eq!(None, deserialize_list(&valid[..len]), "len {len}");
+        }
+        // A count that does not fit the buffer.
+        assert_eq!(None, deserialize_list(&u32::MAX.to_le_bytes()));
+        let mut big_count = valid.clone();
+        big_count[0..4].copy_from_slice(&3u32.to_le_bytes());
+        assert_eq!(None, deserialize_list(&big_count));
+        // An item size that points past the end.
+        let mut big_size = valid.clone();
+        big_size[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(None, deserialize_list(&big_size));
     }
 }

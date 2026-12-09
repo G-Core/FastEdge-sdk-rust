@@ -126,7 +126,7 @@ Each ProxyWasm module defines its own error enum:
 
 ### Handler Error Flow
 
-When a handler returns `Err(...)`, the `#[fastedge::http]` macro catches it and returns an HTTP 500 response with the error message as body.
+When a handler returns `Err(...)`, the `#[fastedge::http]` macro catches it and returns an HTTP 500 response with the generic body `Internal Server Error`; the error is printed to stdout, never sent to the client.
 
 ---
 

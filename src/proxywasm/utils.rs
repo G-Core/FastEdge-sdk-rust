@@ -8,7 +8,9 @@
 //! use fastedge::proxywasm::utils;
 //!
 //! // Log diagnostic information
-//! utils::set_user_diag("Processing started for user 12345");
+//! if let Err(status) = utils::set_user_diag("Processing started for user 12345") {
+//!     println!("set_user_diag failed: status {}", status);
+//! }
 //! ```
 
 /// Sets a diagnostic message for debugging and monitoring.
@@ -21,30 +23,31 @@
 ///
 /// * `value` - The diagnostic message to log
 ///
-/// # Panics
+/// # Returns
 ///
-/// Panics if the operation fails (non-zero status code from host).
+/// `Ok(())` on success, or `Err(status)` with the non-zero host status code.
 ///
 /// # Examples
 ///
 /// ```no_run
 /// use fastedge::proxywasm::utils;
 ///
-/// utils::set_user_diag("Request processing completed successfully");
+/// utils::set_user_diag("Request processing completed successfully").ok();
 ///
 /// let item_count = 42;
-/// utils::set_user_diag(&format!("Processed {} items", item_count));
+/// if let Err(status) = utils::set_user_diag(&format!("Processed {} items", item_count)) {
+///     println!("set_user_diag failed: status {}", status);
+/// }
 /// ```
 ///
 /// # Note
 ///
 /// Diagnostic messages should be used judiciously as they may impact performance.
 /// Avoid logging sensitive information such as passwords or API keys.
-pub fn set_user_diag(value: &str) {
-    unsafe {
-        let status = super::stats_set_user_diag(value.as_ptr(), value.len());
-        if status != 0 {
-            panic!("unexpected status: {}", status)
-        }
+pub fn set_user_diag(value: &str) -> Result<(), u32> {
+    let status = unsafe { super::stats_set_user_diag(value.as_ptr(), value.len()) };
+    match status {
+        0 => Ok(()),
+        status => Err(status),
     }
 }

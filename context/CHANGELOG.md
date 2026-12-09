@@ -4,6 +4,27 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-09] — SDK hardening: handler errors, KV list decoding, ProxyWasm panics (FAST-43)
+
+### Overview
+Removed three ways a host reply or an app error could leak internals or trap the guest: `#[fastedge::http]` error bodies, `deserialize_list` bounds, and panics in `proxywasm::dictionary` / `proxywasm::utils`.
+
+### Decisions
+- `#[fastedge::http]` returns a generic `Internal Server Error` body and prints the error to stdout (the only captured log stream) instead of copying `error.to_string()` into the response, which could expose backend addresses, queries or credentials.
+- `deserialize_list` returns `Option` and validates every count, size and offset with checked arithmetic; the three `key_value` callers (`zrange_by_score`, `scan`, `zscan`) map `None` to `Error::Other("invalid list returned by host")`. An empty buffer is still an empty list; a 1–3 byte buffer is now an error instead of an empty list.
+- `proxywasm::dictionary::get` → `Result<Option<String>, u32>` and `proxywasm::utils::set_user_diag` → `Result<(), u32>`: chosen (with the user) over keeping the signatures and swallowing errors, so callers can handle host failures. `u32` status matches `proxywasm::secret`. This is a breaking change for the `proxywasm` feature (next release must be 0.5.0); the host ABI is unchanged.
+- The sorted-set decoders' `> size_of::<f64>()` check (empty members) is a separate FAST-43 correctness item and is left unchanged here.
+
+### Changes
+- `derive/src/lib.rs` — generic 500 body, error logged with `println!`; doc comment updated
+- `src/helper.rs` — bounds-checked `deserialize_list`, tests for empty, truncated and oversized lists
+- `src/proxywasm/key_value.rs` — callers propagate an invalid list as `Error::Other`
+- `src/proxywasm/dictionary.rs`, `src/proxywasm/utils.rs` — return `Result<_, u32>` instead of panicking; docs updated
+- `fastedge-plugin-source/.generation-config.md`, `context/architecture/SDK_ARCHITECTURE.md`, `context/reference/ERROR_CODES.md` — new error and signature behavior
+- `examples/cdn/large_env_variable` still uses `fastedge = "0.4"` from crates.io; it needs `dictionary::get(...)` handled as a `Result` when it moves to 0.5
+
+---
+
 ## [2026-09-14] — ProxyWasm cache module
 
 ### Overview
