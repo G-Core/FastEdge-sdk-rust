@@ -2,7 +2,7 @@
 
 # Cache (WASI)
 
-Demonstrates the cache-aside pattern with origin forwarding using `fastedge::cache`. Forwards incoming requests to `ORIGIN_HOST`, caches successful response bodies keyed by path and query string, and serves cached bytes directly on subsequent matching requests.
+Demonstrates the cache-aside pattern with origin forwarding using `fastedge::cache`. Forwards incoming requests to `ORIGIN_HOST`, caches successful responses (status, headers and body) keyed by path and query string, and serves them directly on subsequent matching requests.
 
 ## Configuration
 
@@ -19,7 +19,9 @@ GET /data?id=1  →  cache miss  →  forward to ORIGIN_HOST/data?id=1  →  cac
 GET /data?id=1  →  cache hit   →  return cached body                                   →  200 (x-cache: hit)
 ```
 
-Cache key is `cache:<path>?<query>`. Only 2xx responses from the origin are cached — error responses pass through without being stored. The origin's response headers are replayed on cache miss; cache-hit responses use `content-type: application/octet-stream` since the original content-type is not stored alongside the body bytes.
+Cache key is `cache:<path>?<query>`. Only 2xx responses from the origin are cached — error responses pass through without being stored. A cache hit returns the origin's status and headers, plus `x-cache: hit`. `Set-Cookie` and hop-by-hop headers (`Connection`, `Keep-Alive`, `Transfer-Encoding`, `Content-Length`) are not stored, so a cookie set for one user is never replayed to another.
+
+Each entry is stored as `<status>\n<name>: <value>\n…\n\n<body>`. An entry that does not decode, for example one written by an older version of this app, is treated as a miss.
 
 ## Admin routes
 

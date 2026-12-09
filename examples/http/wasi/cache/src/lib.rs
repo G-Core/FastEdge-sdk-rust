@@ -5,9 +5,10 @@
 Example app demonstrating response caching and cache purging via the cache interface.
 
 The app reads ORIGIN_HOST from the environment, forwards the incoming request
-to that origin, and caches the response body keyed by the request path.
-On subsequent requests for the same path the cached body is returned directly
-without hitting the origin.
+to that origin, and caches the response keyed by the request path: status,
+headers (except Set-Cookie and hop-by-hop ones) and body. On subsequent
+requests for the same path the cached response is returned directly without
+hitting the origin.
 
 Cache reads and writes use the synchronous `fastedge::cache` API; upstream
 HTTP I/O still uses the async `wstd` client.
@@ -103,14 +104,17 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
 
     let cache_key = format!("cache:{path_and_query}");
 
-    // Return cached response if available
-    if let Some(cached) = cache::get(&cache_key)? {
+    // Return cached response if available. An entry that does not decode
+    // (for example one stored by an older version of this app) is a miss.
+    if let Some(cached) = cache::get(&cache_key)?.as_deref().and_then(decode_entry) {
         println!("cache hit: {cache_key}");
-        return Ok(Response::builder()
-            .status(200)
-            .header("content-type", "application/octet-stream")
-            .header("x-cache", "hit")
-            .body(Body::from(cached))?);
+        let mut builder = Response::builder()
+            .status(cached.status)
+            .header("x-cache", "hit");
+        for (k, v) in cached.headers {
+            builder = builder.header(k, v);
+        }
+        return Ok(builder.body(Body::from(cached.body.to_vec()))?);
     }
 
     // Cache miss — forward request to origin
@@ -139,7 +143,8 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
 
     // Only cache successful responses
     if status.is_success() {
-        cache::set(&cache_key, &body_bytes, Some(ttl_ms))?;
+        let entry = encode_entry(status.as_u16(), &headers, &body_bytes);
+        cache::set(&cache_key, &entry, Some(ttl_ms))?;
     }
 
     // Replay original response
@@ -202,4 +207,55 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
         return false;
     }
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// Headers that are not stored with a cached response: Set-Cookie belongs to
+/// the user who caused the miss, and the others describe one connection or
+/// one message encoding, not the resource.
+const UNCACHED_HEADERS: &[&str] = &[
+    "set-cookie",
+    "connection",
+    "keep-alive",
+    "transfer-encoding",
+    "content-length",
+    "x-cache",
+];
+
+/// Stores a response as `<status>\n<name>: <value>\n...\n\n<body>`.
+fn encode_entry(status: u16, headers: &[(String, String)], body: &[u8]) -> Vec<u8> {
+    let mut entry = format!("{status}\n");
+    for (name, value) in headers {
+        if !UNCACHED_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
+            entry.push_str(&format!("{name}: {value}\n"));
+        }
+    }
+    entry.push('\n');
+    let mut entry = entry.into_bytes();
+    entry.extend_from_slice(body);
+    entry
+}
+
+/// A response read back from the cache.
+struct CachedResponse<'a> {
+    status: u16,
+    headers: Vec<(&'a str, &'a str)>,
+    body: &'a [u8],
+}
+
+/// Reverses [`encode_entry`]; `None` if the entry is not in that format.
+fn decode_entry(entry: &[u8]) -> Option<CachedResponse<'_>> {
+    // Header lines never contain an empty line, so the first one ends them.
+    let split = entry.windows(2).position(|w| w == b"\n\n")?;
+    let head = std::str::from_utf8(&entry[..split]).ok()?;
+    let body = &entry[split + 2..];
+    let mut lines = head.split('\n');
+    let status = lines.next()?.parse().ok()?;
+    let headers = lines
+        .map(|line| line.split_once(": "))
+        .collect::<Option<Vec<_>>>()?;
+    Some(CachedResponse {
+        status,
+        headers,
+        body,
+    })
 }
