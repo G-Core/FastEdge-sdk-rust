@@ -64,9 +64,13 @@ impl HttpContext for CacheControlContext {
         }
 
         // Respect an origin that marked the response as personal or uncacheable.
-        if let Some(origin) = self
-            .get_http_response_header("Cache-Control")
-            .filter(|value| forbids_shared_caching(value))
+        // Cache-Control may be sent as several header fields, so check every one.
+        if let Some((_, origin)) =
+            self.get_http_response_headers()
+                .into_iter()
+                .find(|(name, value)| {
+                    name.eq_ignore_ascii_case("cache-control") && forbids_shared_caching(value)
+                })
         {
             println!("Cache-Control: kept origin value '{}'", origin);
             return Action::Continue;
