@@ -1,0 +1,9 @@
+{
+  "expected": {
+    "logs": [
+      "Token is invalid: Missing required claim: iss"
+    ],
+    "status": 403,
+    "body": "Invalid token"
+  }
+}

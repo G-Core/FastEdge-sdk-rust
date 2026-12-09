@@ -1,0 +1,9 @@
+{
+  "expected": {
+    "logs": [
+      "Token is invalid: InvalidAudience"
+    ],
+    "status": 403,
+    "body": "Invalid token"
+  }
+}

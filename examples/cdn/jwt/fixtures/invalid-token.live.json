@@ -1,7 +1,9 @@
 {
   "expected": {
-    "logs": ["Token is invalid"],
+    "logs": [
+      "Token is invalid"
+    ],
     "status": 403,
-    "bodyContains": "Could not decode token"
+    "body": "Invalid token"
   }
 }

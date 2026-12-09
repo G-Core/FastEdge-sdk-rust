@@ -1,0 +1,22 @@
+{
+  "appType": "proxy-wasm",
+  "description": "JWT whose nbf is in the future \u2014 returns 403",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug",
+    "headers": {
+      "host": "example.com",
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJuYmYiOjQxMDI0NDQ3OTksImV4cCI6NDEwMjQ0NDgwMH0.aYS9T37NZ6H3TPglUXK8frHWaZfhUML1GfkwMnUUfsQ"
+    },
+    "body": ""
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}

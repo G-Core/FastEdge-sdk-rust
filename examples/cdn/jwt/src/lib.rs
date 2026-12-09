@@ -1,3 +1,4 @@
+use std::env;
 use std::time::{SystemTime, UNIX_EPOCH};
 use headers::HeaderValue;
 use headers::authorization::{Bearer, Credentials};
@@ -75,18 +76,14 @@ impl HttpContext for HttpHeaders {
         let token = bearer.token();
 
         let decoding_key = DecodingKey::from_secret(&secret);
-        let mut validation = Validation::default();
-        validation.set_required_spec_claims(&["exp"]);
-        // skip validation af aud and nbf claims
-        validation.validate_aud = false;
-        validation.validate_nbf = false;
-        validation.validate_exp = false;  // will validate expiration separately
+        let validation = validation();
 
         let token_data = match decode::<Claims>(token, &decoding_key, &validation) {
             Ok(token_data) => token_data,
             Err(error) => {
-                println!("Token is invalid");
-                self.send_http_response(FORBIDDEN, vec![], Some(format!("Could not decode token {}: {}", token, error).as_bytes()));
+                // Log why, but never echo the token back to the caller.
+                println!("Token is invalid: {}", error);
+                self.send_http_response(FORBIDDEN, vec![], Some(b"Invalid token"));
                 return Action::Pause;
             }
         };
@@ -98,7 +95,8 @@ impl HttpContext for HttpHeaders {
             .unwrap()
             .as_secs();
 
-        if now > claims.exp {
+        // RFC 7519: the token must not be accepted on or after its `exp`.
+        if now >= claims.exp {
             println!("Token expired");
             self.send_http_response(FORBIDDEN, vec![], Some(b"Token expired"));
             return Action::Pause;
@@ -107,4 +105,31 @@ impl HttpContext for HttpHeaders {
         println!("Token ok");
         Action::Continue
     }
+}
+
+/// Signature (HS256), `nbf` and `aud` are always checked; `iss` and `aud` must
+/// also match `JWT_ISSUER` and `JWT_AUDIENCE` when those are set. Set both in
+/// production: without them a token signed with the same key for another
+/// service is accepted. `exp` is checked separately, without leeway.
+fn validation() -> Validation {
+    let issuer = env::var("JWT_ISSUER").ok().filter(|v| !v.is_empty());
+    let audience = env::var("JWT_AUDIENCE").ok().filter(|v| !v.is_empty());
+
+    let mut validation = Validation::default();
+    let mut required = vec!["exp"];
+    validation.validate_exp = false; // checked separately, rejecting now == exp
+    validation.validate_nbf = true;
+    validation.leeway = 0;
+    // A token naming an audience is rejected unless that audience is ours.
+    validation.validate_aud = true;
+    if let Some(issuer) = &issuer {
+        validation.set_issuer(&[issuer]);
+        required.push("iss");
+    }
+    if let Some(audience) = &audience {
+        validation.set_audience(&[audience]);
+        required.push("aud");
+    }
+    validation.set_required_spec_claims(&required);
+    validation
 }

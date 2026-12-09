@@ -1,0 +1,22 @@
+{
+  "appType": "proxy-wasm",
+  "description": "JWT issued for another audience while JWT_AUDIENCE is not set \u2014 returns 403",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug",
+    "headers": {
+      "host": "example.com",
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJhdWQiOiJvdGhlci1zZXJ2aWNlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.6bHysUniUuuK1dZEtvqyDp50UF1fhcNsHkXep1NjUSM"
+    },
+    "body": ""
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}
