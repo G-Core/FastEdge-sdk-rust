@@ -147,11 +147,13 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
     let body_bytes = body.contents().await?.to_vec();
 
     // Only cache successful responses that the origin allows a shared cache to
-    // store: a `private` or `no-store` response may carry per-user data (e.g. a
-    // session header) that must not be replayed to other callers.
-    let shareable = !headers
-        .iter()
-        .any(|(k, v)| k.eq_ignore_ascii_case("cache-control") && forbids_shared_caching(v));
+    // store: a `private` or `no-store` response, or one that sets a cookie, may
+    // carry per-user data (e.g. a session or CSRF token header) that must not be
+    // replayed to other callers.
+    let shareable = !headers.iter().any(|(k, v)| {
+        k.eq_ignore_ascii_case("set-cookie")
+            || (k.eq_ignore_ascii_case("cache-control") && forbids_shared_caching(v))
+    });
     if status.is_success() && shareable {
         let entry = encode_entry(status.as_u16(), &headers, &body_bytes);
         cache::set(&cache_key, &entry, Some(ttl_ms))?;

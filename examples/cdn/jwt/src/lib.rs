@@ -39,6 +39,22 @@ const INTERNAL_SERVER_ERROR: u32 = 500;
 #[derive(Debug, Deserialize, Default)]
 struct Claims {
     exp: u64,
+    /// Declared so that a malformed `aud` (e.g. `["other-service", 1]`) fails
+    /// to decode: jsonwebtoken skips its audience check for an `aud` it cannot
+    /// parse, so without this such a token would be accepted.
+    #[serde(default)]
+    #[allow(dead_code)]
+    aud: Option<Audience>,
+}
+
+/// The two forms RFC 7519 allows for `aud`: one string or an array of strings.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Audience {
+    #[allow(dead_code)]
+    One(String),
+    #[allow(dead_code)]
+    Many(Vec<String>),
 }
 
 impl HttpContext for HttpHeaders {

@@ -62,42 +62,22 @@ const ADMIN_ACTIONS: &[&str] = &["set", "delete", "incr", "expire", "purge", "pu
 impl HttpContext for CacheContext {
     fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
         // Refuse unauthorized admin actions early, before the origin is called.
-        // on_http_response_body checks again, because that is where the action
-        // runs and this hook may not be enabled for the app.
-        let authorization = self.get_http_request_header("Authorization");
-
-        let query = self
-            .get_property(vec!["request.query"])
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .unwrap_or_default();
-        let params: HashMap<&str, &str> = querystring::querify(&query).into_iter().collect();
-        let action = params.get("action").copied().unwrap_or("get");
-        if !ADMIN_ACTIONS.contains(&action) {
+        // The response hooks check again, because that is where the action runs
+        // and this hook may not be enabled for the app.
+        let Some((status, msg)) = self.admin_refusal() else {
             return Action::Continue;
-        }
-
-        let (status, msg) = match admin_access(authorization.as_deref()) {
-            AdminAccess::Granted => return Action::Continue,
-            AdminAccess::Denied => (401, "Unauthorized"),
-            AdminAccess::Disabled => (
-                403,
-                "Cache administration is disabled: ADMIN_TOKEN is not set",
-            ),
         };
-        println!("{} for action '{}'", msg, action);
-        let body = json!({ "error": msg }).to_string();
-        self.send_http_response(
-            status,
-            vec![
-                ("content-type", "application/json"),
-                ("www-authenticate", "Bearer"),
-            ],
-            Some(body.as_bytes()),
-        );
+        self.send_refusal(status, msg);
         Action::Pause
     }
 
     fn on_http_response_headers(&mut self, _: usize, _: bool) -> Action {
+        // The status must be set here, before the headers are sent: the body
+        // hook can no longer change it. That hook refuses the action itself.
+        if let Some((status, msg)) = self.admin_refusal() {
+            self.send_refusal(status, msg);
+            return Action::Pause;
+        }
         // Remove content-length since we replace the body
         self.set_http_response_header("content-length", None);
         self.set_http_response_header("content-type", Some("application/json"));
@@ -128,20 +108,9 @@ impl HttpContext for CacheContext {
 
         let action = params.get("action").copied().unwrap_or("get");
 
-        if ADMIN_ACTIONS.contains(&action) {
-            let authorization = self.get_http_request_header("Authorization");
-            let refused = match admin_access(authorization.as_deref()) {
-                AdminAccess::Granted => None,
-                AdminAccess::Denied => Some((b"401", "Unauthorized")),
-                AdminAccess::Disabled => Some((
-                    b"403",
-                    "Cache administration is disabled: ADMIN_TOKEN is not set",
-                )),
-            };
-            if let Some((status, msg)) = refused {
-                self.send_error(status, msg, body_size);
-                return Action::Continue;
-            }
+        if let Some((status, msg)) = self.admin_refusal() {
+            self.send_error(status.to_string().as_bytes(), msg, body_size);
+            return Action::Continue;
         }
 
         let result = match action {
@@ -174,6 +143,43 @@ impl HttpContext for CacheContext {
 }
 
 impl CacheContext {
+    /// Replaces the response with a JSON error for a refused admin action.
+    fn send_refusal(&self, status: u32, msg: &str) {
+        println!("{}", msg);
+        let body = json!({ "error": msg }).to_string();
+        self.send_http_response(
+            status,
+            vec![
+                ("content-type", "application/json"),
+                ("www-authenticate", "Bearer"),
+            ],
+            Some(body.as_bytes()),
+        );
+    }
+
+    /// The status and message to refuse this request with, if it asks for an
+    /// action that changes the cache without a valid admin token.
+    fn admin_refusal(&self) -> Option<(u32, &'static str)> {
+        let query = self
+            .get_property(vec!["request.query"])
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .unwrap_or_default();
+        let params: HashMap<&str, &str> = querystring::querify(&query).into_iter().collect();
+        let action = params.get("action").copied().unwrap_or("get");
+        if !ADMIN_ACTIONS.contains(&action) {
+            return None;
+        }
+        let authorization = self.get_http_request_header("Authorization");
+        match admin_access(authorization.as_deref()) {
+            AdminAccess::Granted => None,
+            AdminAccess::Denied => Some((401, "Unauthorized")),
+            AdminAccess::Disabled => Some((
+                403,
+                "Cache administration is disabled: ADMIN_TOKEN is not set",
+            )),
+        }
+    }
+
     fn handle_get(&self, params: &HashMap<&str, &str>) -> Result<String, String> {
         let key = *params.get("key").ok_or("Missing required param 'key' for 'get' action")?;
         match cache::get(key) {

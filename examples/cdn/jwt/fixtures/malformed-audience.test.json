@@ -1,0 +1,22 @@
+{
+  "appType": "proxy-wasm",
+  "description": "JWT with a malformed audience (array holding a number) — returns 403",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug",
+    "headers": {
+      "host": "example.com",
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJhdWQiOlsib3RoZXItc2VydmljZSIsMV0sImV4cCI6NDEwMjQ0NDgwMH0.omFZ8c8JFzIdoTFAObJvTfWj7TWEUS1q1DxCQjRMkuk"
+    },
+    "body": ""
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}
