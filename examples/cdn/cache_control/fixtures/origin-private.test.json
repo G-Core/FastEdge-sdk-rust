@@ -1,0 +1,31 @@
+{
+  "appType": "proxy-wasm",
+  "description": "HTML response the origin marked private — origin Cache-Control kept, not made public",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug/page.html",
+    "headers": {
+      "host": "example.com"
+    },
+    "body": ""
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "private, max-age=60"
+      },
+      "body": "<html><body>Hi</body></html>"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}

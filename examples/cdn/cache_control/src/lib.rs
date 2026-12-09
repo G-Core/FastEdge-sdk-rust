@@ -6,6 +6,9 @@ Example CDN app demonstrating content-type-aware cache control.
 
 Sets Cache-Control response headers based on the content type and
 response status, providing fine-grained control over CDN caching.
+An origin Cache-Control with `private` or `no-store` is never replaced:
+the origin marked that response as personal or not cacheable, and making
+it `public` would let shared caches serve it to other users.
 
 Optional configuration:
   - Environment variable: STATIC_MAX_AGE (default: 31536000)
@@ -60,6 +63,15 @@ impl HttpContext for CacheControlContext {
             return Action::Continue;
         }
 
+        // Respect an origin that marked the response as personal or uncacheable.
+        if let Some(origin) = self
+            .get_http_response_header("Cache-Control")
+            .filter(|value| forbids_shared_caching(value))
+        {
+            println!("Cache-Control: kept origin value '{}'", origin);
+            return Action::Continue;
+        }
+
         let content_type = self
             .get_http_response_header("Content-Type")
             .unwrap_or_default();
@@ -104,4 +116,13 @@ fn is_static_asset(content_type: &str) -> bool {
         || content_type.contains("text/css")
         || content_type.contains("text/javascript")
         || content_type.contains("application/wasm")
+}
+
+/// True if a Cache-Control value contains the `private` (including
+/// `private="..."`) or `no-store` directive.
+fn forbids_shared_caching(cache_control: &str) -> bool {
+    cache_control.split(',').any(|directive| {
+        let name = directive.split('=').next().unwrap_or("").trim();
+        name.eq_ignore_ascii_case("private") || name.eq_ignore_ascii_case("no-store")
+    })
 }

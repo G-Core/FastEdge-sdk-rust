@@ -1,0 +1,11 @@
+{
+  "expected": {
+    "status": 200,
+    "headers": {
+      "cache-control": "private, max-age=60"
+    },
+    "logs": [
+      "Cache-Control: kept origin value 'private, max-age=60'"
+    ]
+  }
+}
