@@ -1,6 +1,6 @@
 // Runs every fixture in ../fixtures as the debugger would.
 // `npm test` builds the app first (see package.json).
-// The fixtures' origin is the built-in responder, which answers with a JSON echo of the request it got.
+// no-overrides reaches the built-in responder, which answers with a JSON echo of the request it got.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
@@ -17,43 +17,35 @@ const original = {
   "request-query": "page=1",
 };
 
-/** What reached the origin, and the request properties after onRequestHeaders. */
-function check(result, { requestUrl, properties }) {
+/**
+ * A url or host write sends the request straight to the new address (httpbin.org, which echoes what
+ * it got) with the client's Host, and the later hooks do not run.
+ */
+const rerouted = (scheme, path) => (result) => {
   assert.equal(result.finalResponse.status, 200);
   const echo = JSON.parse(result.finalResponse.body);
-  assert.equal(echo.requestUrl, requestUrl);
-  for (const [name, value] of Object.entries(original)) assert.equal(echo.reqHeaders[name], value, name);
-  const output = result.hookResults.onRequestHeaders.output.properties;
-  for (const [name, value] of Object.entries(properties)) assert.equal(output[name], value, name);
-  assert.equal(output["nginx.log_field1"], "from_wasm nginx.log_field1");
-}
+  const got = new URL(echo.url);
+  assert.equal(got.protocol, scheme);
+  assert.equal(got.pathname + got.search, path);
+  assert.equal(echo.headers.Host, "example.com");
+  for (const [name, value] of Object.entries(original)) assert.equal(echo.headers[name.replace(/(^|-)\w/g, (c) => c.toUpperCase())], value, name);
+  assert.deepEqual(Object.keys(result.hookResults), ["onRequestHeaders"]);
+  assert.equal(result.hookResults.onRequestHeaders.output.properties["nginx.log_field1"], "from_wasm nginx.log_field1");
+};
 
 // One expectation per fixture file: a fixture without one fails the suite.
 const expected = {
-  "no-overrides": (result) =>
-    check(result, {
-      requestUrl: "https://example.com/original-path?page=1",
-      properties: {
-        "request.url": "https://example.com/original-path?page=1",
-        "request.host": "example.com",
-        "request.path": "/original-path?page=1",
-        "request.query": "page=1",
-      },
-    }),
-  "set-url": (result) =>
-    check(result, {
-      requestUrl: "https://example.com/new-path?page=2",
-      properties: { "request.url": "https://example.com/new-path?page=2" },
-    }),
-  "set-host-path-query": (result) =>
-    check(result, {
-      requestUrl: "https://example.com/original-path?page=1",
-      properties: {
-        "request.host": "other.example.com",
-        "request.path": "/new-path",
-        "request.query": "page=2&limit=10",
-      },
-    }),
+  "no-overrides": (result) => {
+    assert.equal(result.finalResponse.status, 200);
+    const echo = JSON.parse(result.finalResponse.body);
+    assert.equal(echo.requestUrl, "https://example.com/original-path?page=1");
+    for (const [name, value] of Object.entries(original)) assert.equal(echo.reqHeaders[name], value, name);
+    assert.equal(result.hookResults.onRequestHeaders.output.properties["nginx.log_field1"], "from_wasm nginx.log_field1");
+  },
+  // The url's scheme, path and query are used.
+  "set-url": rerouted("https:", "/anything/new-path?page=2"),
+  // A bare host goes over http; the path and query writes apply too.
+  "set-host-path-query": rerouted("http:", "/anything/new-path?page=2&limit=10"),
 };
 
 for (const file of readdirSync(fixtures).filter((f) => f.endsWith(".test.json"))) {

@@ -1,0 +1,18 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "?host= reroutes to that host over http; ?path= sets the path it is asked for",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/properties.wasm"
+  },
+  "request": {
+    "url": "https://example.com/test.txt?host=httpbin.org&path=/anything/rewritten.txt"
+  },
+  "client": {
+    "preset": "de"
+  },
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
+  }
+}

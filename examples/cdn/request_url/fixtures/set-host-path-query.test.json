@@ -1,14 +1,14 @@
 {
   "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
-  "description": "set-host, set-path and set-query rewrite their properties; only request.url reroutes, so the origin still gets the original path",
+  "description": "set-host reroutes to that host; set-path and set-query change what it is asked for",
   "wasm": {
     "path": "target/wasm32-wasip1/release/request_url.wasm"
   },
   "request": {
     "url": "https://example.com/original-path?page=1",
     "headers": {
-      "set-host": "other.example.com",
-      "set-path": "/new-path",
+      "set-host": "httpbin.org",
+      "set-path": "/anything/new-path",
       "set-query": "page=2&limit=10"
     }
   },

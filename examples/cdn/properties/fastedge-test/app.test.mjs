@@ -23,12 +23,13 @@ const germany = {
   "request-continent": "EU",
 };
 
-/** Every property header the app adds, and the page the origin served. */
+/** Every property header the app adds, and the page the origin served (page) or a check of the response. */
 const reported = (url, geo, page) => (result) => {
   const response = result.finalResponse;
   const { host, pathname, search } = new URL(url);
   assert.equal(response.status, 200);
-  assert.equal(response.body, origin(page));
+  if (typeof page === "function") page(response);
+  else assert.equal(response.body, origin(page));
   assert.deepEqual(
     Object.fromEntries(Object.entries(response.headers).filter(([name]) => name.startsWith("request-"))),
     {
@@ -44,6 +45,17 @@ const reported = (url, geo, page) => (result) => {
   const hook = result.hookResults.onRequestHeaders;
   assertLog(hook, `query=${search.slice(1)}`);
   assert.equal(hook.output.properties["nginx.log_field1"], "from_wasm nginx.log_field1");
+};
+
+const overridden = (url, scheme, logs) => (result) => {
+  reported(url, germany, (response) => {
+    const echo = new URL(JSON.parse(response.body).url);
+    assert.equal(echo.protocol, scheme);
+    assert.equal(echo.pathname, "/anything/rewritten.txt");
+    assert.equal(JSON.parse(response.body).headers.Host, "example.com");
+  })(result);
+  assert.deepEqual(Object.keys(result.hookResults), ["onRequestHeaders"]);
+  for (const log of logs) assertLog(result.hookResults.onRequestHeaders, log);
 };
 
 // One expectation per fixture file: a fixture without one fails the suite.
@@ -64,16 +76,19 @@ const expected = {
     },
     "test.txt",
   ),
-  // Only the request.url write reroutes: the origin serves rewritten.txt, not ignored.txt.
-  "url-override": (result) => {
-    const url =
-      "https://example.com/test.txt?url=https://example.com/rewritten.txt&path=/ignored.txt&host=other.example.com";
-    reported(url, germany, "rewritten.txt")(result);
-    const hook = result.hookResults.onRequestHeaders;
-    assertLog(hook, "change url to: https://example.com/rewritten.txt");
-    assertLog(hook, "change host to: other.example.com");
-    assertLog(hook, "change path to: /ignored.txt");
-  },
+  // A url or host write sends the request straight to the new address (httpbin.org, which echoes
+  // what it got) with the client's Host. The headers added in onRequestHeaders still reach the client.
+  "url-override": overridden(
+    "https://example.com/test.txt?url=https://httpbin.org/anything/rewritten.txt",
+    "https:",
+    ["change url to: https://httpbin.org/anything/rewritten.txt"],
+  ),
+  // A bare host goes over http; the path write applies too, and the query is kept.
+  "host-override": overridden(
+    "https://example.com/test.txt?host=httpbin.org&path=/anything/rewritten.txt",
+    "http:",
+    ["change host to: httpbin.org", "change path to: /anything/rewritten.txt"],
+  ),
 };
 
 for (const file of readdirSync(fixtures).filter((f) => f.endsWith(".test.json"))) {
