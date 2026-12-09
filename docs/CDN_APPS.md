@@ -207,7 +207,7 @@ Both `Context` and `HttpContext` must be implemented. The `Context` impl can be 
 | `on_http_response_headers(num_headers, end_of_stream) -> Action` | Response headers | Inspect or modify response headers from origin      |
 | `on_http_response_body(body_size, end_of_stream) -> Action`      | Response body    | Inspect or modify response body from origin         |
 
-All callbacks have default no-op implementations. Override only the phases your app needs to process.
+All callbacks have default no-op implementations. Override only the phases your app needs to process. Not every callback runs on every request; see [Hook Stages and the Cache](#hook-stages-and-the-cache).
 
 ### Action Return Values
 
@@ -261,8 +261,8 @@ Which callbacks run depends on whether the request is served from the CDN cache:
 | `on_http_request_headers` after cache                                       | not run   | runs       |
 | `on_http_request_body`, `on_http_response_headers`, `on_http_response_body` | not run   | runs       |
 
-- A request gate (authentication, geo blocking) must run before cache: on a cache hit, no other callback runs.
-- Response callbacks run once per cache fill. Headers added in `on_http_response_headers` are cached with the response and served on every later hit.
+- A request gate (authentication, geo blocking) must run before cache: nothing else runs on a cache hit.
+- Response callbacks run only on a cache miss, not on every request. `on_http_response_body` may still be called several times for one response. Headers added in `on_http_response_headers` are cached with the response and served on every hit.
 - With both stages attached, both run, before cache first.
 
 ### Passing Data Between Callbacks
@@ -488,9 +488,9 @@ impl HttpContext for MyApp {
 }
 ```
 
-- **`request.path` / `request.query`:** the origin receives the new path or query. All callbacks still run, at either stage.
+- **`request.path` / `request.query`:** the origin receives the new path or query. The later callbacks still run (on a cache miss, when the write is before cache).
 - **`request.url` with a host** (`https://other.example.com/x`) or **`request.host`**, written in `on_http_request_headers` **before cache**: the request goes straight to that address and **every later callback is skipped** — after-cache `on_http_request_headers`, `on_http_request_body`, and both response callbacks. The new address receives the client's `Host` header. A `request.host` value without a scheme is sent over `http`. This is how the platform works: an app that reroutes before cache must not rely on its later callbacks for that request.
-- **The same writes in `on_http_request_headers` after cache:** the request goes to the new address and the later callbacks run.
+- **The same writes in `on_http_request_headers` after cache:** the request goes to the new address and the later callbacks run. The new address receives the `Host` header set in the CDN resource's host header option, over `https`.
 - **`request.url` without a host** (`/new?x=1`) written before cache is ignored.
 
 ## Host Services for CDN Apps
