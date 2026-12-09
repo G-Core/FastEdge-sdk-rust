@@ -18,9 +18,16 @@ jobs:
         with:
           submodules: recursive
 
+      # Pinned to 1.99: from Rust 1.100 the wasm32-wasip1 cdylib link pulls in
+      # crt1-reactor.o, whose `_initialize` clashes with the one proxy_wasm::main!
+      # defines (proxy-wasm <= 0.2.5), so every CDN example fails to link.
+      # Back to stable once a proxy-wasm release includes
+      # https://github.com/proxy-wasm/proxy-wasm-rust-sdk/pull/389
+      # (issue https://github.com/proxy-wasm/proxy-wasm-rust-sdk/issues/388).
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.99"
           targets: wasm32-wasip1, wasm32-wasip2
 
       - name: Build CDN examples (wasm32-wasip1)
