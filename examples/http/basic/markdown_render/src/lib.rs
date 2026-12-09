@@ -131,7 +131,11 @@ fn request_inner(
                 .and_then(|current| current.join(location))
                 .or(Err(StatusCode::INTERNAL_SERVER_ERROR))?;
             if new_url.origin() != *allowed_origin {
-                println!("refusing redirect outside BASE origin: {}", new_url);
+                // Log only the origin: the full URL may carry credentials or a signed query.
+                println!(
+                    "refusing redirect outside BASE origin: {}",
+                    new_url.origin().ascii_serialization()
+                );
                 return Err(StatusCode::BAD_GATEWAY);
             }
 
