@@ -1,0 +1,12 @@
+{
+  "expected": {
+    "logs": [
+      "Converted"
+    ],
+    "headers": {
+      "content-type": "text/html"
+    },
+    "status": 200,
+    "bodyContains": "&lt;script&gt;alert(1)&lt;/script&gt;\n<p>Text &lt;img src=x onerror=alert(2)&gt; and <a href=\"#\">link</a> and <a href=\"https://example.com/\">ok</a>.</p>"
+  }
+}

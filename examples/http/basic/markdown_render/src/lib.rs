@@ -8,7 +8,7 @@ use fastedge::{
     body::Body,
     http::{header, Error, Method, Request, Response, StatusCode},
 };
-use pulldown_cmark::{Options, Parser};
+use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
 use std::env;
 use url::Url;
 
@@ -62,7 +62,8 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
     let parser = Parser::new_ext(
         md.as_str(),
         Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES,
-    );
+    )
+    .map(sanitize);
 
     let mut html = String::new();
     html.push_str("<!DOCTYPE html><html>");
@@ -145,4 +146,59 @@ const REDIRECT_CODES: &[StatusCode] = &[
 
 fn is_redirect(status_code: StatusCode) -> bool {
     return REDIRECT_CODES.contains(&status_code);
+}
+
+/// Makes Markdown safe to serve as HTML on this app's origin: raw HTML in the
+/// document is shown as text, and links and images may only point to http(s),
+/// mailto or relative URLs. Without this, a document containing `<script>` or
+/// `[x](javascript:...)` runs script for anyone who opens the rendered page.
+fn sanitize(event: Event<'_>) -> Event<'_> {
+    match event {
+        Event::Html(html) | Event::InlineHtml(html) => Event::Text(html),
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Link {
+            link_type,
+            dest_url: safe_url(dest_url),
+            title,
+            id,
+        }),
+        Event::Start(Tag::Image {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Image {
+            link_type,
+            dest_url: safe_url(dest_url),
+            title,
+            id,
+        }),
+        other => other,
+    }
+}
+
+/// Keeps relative URLs and http, https and mailto ones; anything else becomes `#`.
+fn safe_url(url: CowStr<'_>) -> CowStr<'_> {
+    // A URL has a scheme only if a `:` comes before any `/`, `?` or `#`.
+    let Some(colon) = url.find(':') else {
+        return url;
+    };
+    if url[..colon].contains(['/', '?', '#']) {
+        return url;
+    }
+    // Browsers ignore whitespace and control characters inside the scheme
+    // ("java\tscript:"), so drop them before comparing.
+    let scheme: String = url[..colon]
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    match scheme.as_str() {
+        "http" | "https" | "mailto" => url,
+        _ => CowStr::Borrowed("#"),
+    }
 }
