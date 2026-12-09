@@ -1,0 +1,9 @@
+{
+  "expected": {
+    "status": 403,
+    "bodyContains": "ADMIN_TOKEN is not set",
+    "headers": {
+      "content-type": "application/json"
+    }
+  }
+}

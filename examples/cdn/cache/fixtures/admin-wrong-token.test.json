@@ -1,0 +1,28 @@
+{
+  "appType": "proxy-wasm",
+  "description": "Cache purge with a wrong token — rejected with 401",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug/?action=purge",
+    "headers": {
+      "host": "example.com",
+      "authorization": "Bearer wrong-token"
+    },
+    "body": ""
+  },
+  "response": {
+    "headers": {
+      "content-type": "text/plain"
+    },
+    "body": "upstream response"
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}

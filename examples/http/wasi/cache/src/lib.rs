@@ -12,13 +12,18 @@ without hitting the origin.
 Cache reads and writes use the synchronous `fastedge::cache` API; upstream
 HTTP I/O still uses the async `wstd` client.
 
-Special purge routes (handled before any origin call):
-  GET /purge                  — purge all cached keys; returns 200 with deleted count
-  GET /purge/<path_and_query> — purge keys whose cache key starts with cache:/<path_and_query>
+Admin routes (handled before any origin call) need `Authorization: Bearer <ADMIN_TOKEN>`:
+  GET /purge                   — purge all cached keys
+  GET /purge/<path_and_query>  — purge keys whose cache key starts with cache:/<path_and_query>
+  GET /delete/<path_and_query> — delete the key cache:/<path_and_query>
+The `cache-ttl-ms` request header overrides the TTL only on requests with that token.
 
 Environment variables:
   ORIGIN_HOST   Base URL of the upstream origin, e.g. https://api.example.com
   CACHE_TTL_MS  How long to cache responses in milliseconds (default: 60000)
+
+Secrets:
+  ADMIN_TOKEN   Bearer token for the admin routes. While unset, they answer 403.
 
 Build:
   cargo build --release
@@ -27,7 +32,7 @@ Build:
 use std::env;
 
 use anyhow::anyhow;
-use fastedge::cache;
+use fastedge::{cache, secret};
 use wstd::http::body::Body;
 use wstd::http::{Client, Request, Response};
 
@@ -36,7 +41,14 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
     let origin = env::var("ORIGIN_HOST")
         .map_err(|_| anyhow!("ORIGIN_HOST environment variable is not set"))?;
 
-    let ttl_ms = req.headers().get("cache-ttl-ms").and_then(|v| v.to_str().ok())
+    let admin = admin_access(&req);
+
+    // Only an admin may override the TTL; anyone else gets the configured one.
+    let ttl_ms = req
+        .headers()
+        .get("cache-ttl-ms")
+        .filter(|_| admin == AdminAccess::Granted)
+        .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse().ok())
         .unwrap_or_else(|| {
             env::var("CACHE_TTL_MS")
@@ -52,6 +64,16 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
         .map(|pq| pq.as_str())
         .unwrap_or("/");
 
+
+    // Purge and delete are admin operations: check the token first.
+    let is_admin_route = path_and_query == "/purge"
+        || path_and_query.starts_with("/purge/")
+        || path_and_query.starts_with("/delete/");
+    if is_admin_route {
+        if let Some(denied) = admin.denied_response() {
+            return denied;
+        }
+    }
 
     // Handle purge requests before any cache/origin logic
     if path_and_query == "/purge" {
@@ -128,4 +150,56 @@ async fn main(req: Request<Body>) -> anyhow::Result<Response<Body>> {
         builder = builder.header(k, v);
     }
     Ok(builder.body(Body::from(body_bytes))?)
+}
+
+#[derive(PartialEq)]
+enum AdminAccess {
+    Granted,
+    Denied,
+    Disabled,
+}
+
+impl AdminAccess {
+    /// The response for a request that may not use the admin routes.
+    fn denied_response(&self) -> Option<anyhow::Result<Response<Body>>> {
+        let (status, msg) = match self {
+            AdminAccess::Granted => return None,
+            AdminAccess::Denied => (401, "Unauthorized\n"),
+            AdminAccess::Disabled => (403, "Cache administration is disabled: ADMIN_TOKEN is not set\n"),
+        };
+        Some(
+            Response::builder()
+                .status(status)
+                .header("www-authenticate", "Bearer")
+                .body(Body::from(msg))
+                .map_err(Into::into),
+        )
+    }
+}
+
+/// Checks `Authorization: Bearer <token>` against the `ADMIN_TOKEN` secret.
+fn admin_access(req: &Request<Body>) -> AdminAccess {
+    let expected = match secret::get("ADMIN_TOKEN") {
+        Ok(Some(token)) if !token.is_empty() => token,
+        _ => return AdminAccess::Disabled,
+    };
+    let provided = req
+        .headers()
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "));
+    match provided {
+        Some(token) if constant_time_eq(token.as_bytes(), expected.as_bytes()) => {
+            AdminAccess::Granted
+        }
+        _ => AdminAccess::Denied,
+    }
+}
+
+/// Compares two byte strings in time independent of where they differ.
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }

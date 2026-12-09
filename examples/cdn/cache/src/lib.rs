@@ -19,9 +19,15 @@ Supports all cache operations via query parameters:
 
 Defaults to action=get if not specified. Omitting `ttl` on `set` stores the value
 with no expiry.
+
+`get` and `exists` are open. Every action that changes the cache (set, delete,
+incr, expire, purge, purgePrefix) needs `Authorization: Bearer <ADMIN_TOKEN>`,
+where ADMIN_TOKEN is a secret; while it is unset those actions answer 403. The
+check runs on the request headers, so a refused request never reaches the
+origin, and the Authorization header is removed before any request does.
 */
 
-use fastedge::proxywasm::cache;
+use fastedge::proxywasm::{cache, secret};
 use proxy_wasm::traits::*;
 use proxy_wasm::types::*;
 use serde_json::json;
@@ -50,7 +56,46 @@ struct CacheContext;
 
 impl Context for CacheContext {}
 
+/// Actions that change the cache and so need the admin token.
+const ADMIN_ACTIONS: &[&str] = &["set", "delete", "incr", "expire", "purge", "purgePrefix"];
+
 impl HttpContext for CacheContext {
+    fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
+        let authorization = self.get_http_request_header("Authorization");
+        // The token is for this app only: never forward it to the origin.
+        self.set_http_request_header("Authorization", None);
+
+        let query = self
+            .get_property(vec!["request.query"])
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .unwrap_or_default();
+        let params: HashMap<&str, &str> = querystring::querify(&query).into_iter().collect();
+        let action = params.get("action").copied().unwrap_or("get");
+        if !ADMIN_ACTIONS.contains(&action) {
+            return Action::Continue;
+        }
+
+        let (status, msg) = match admin_access(authorization.as_deref()) {
+            AdminAccess::Granted => return Action::Continue,
+            AdminAccess::Denied => (401, "Unauthorized"),
+            AdminAccess::Disabled => (
+                403,
+                "Cache administration is disabled: ADMIN_TOKEN is not set",
+            ),
+        };
+        println!("{} for action '{}'", msg, action);
+        let body = json!({ "error": msg }).to_string();
+        self.send_http_response(
+            status,
+            vec![
+                ("content-type", "application/json"),
+                ("www-authenticate", "Bearer"),
+            ],
+            Some(body.as_bytes()),
+        );
+        Action::Pause
+    }
+
     fn on_http_response_headers(&mut self, _: usize, _: bool) -> Action {
         // Remove content-length since we replace the body
         self.set_http_response_header("content-length", None);
@@ -248,4 +293,30 @@ impl CacheContext {
         let error_body = json!({"error": msg}).to_string();
         self.set_http_response_body(0, body_size, error_body.as_bytes());
     }
+}
+
+enum AdminAccess {
+    Granted,
+    Denied,
+    Disabled,
+}
+
+/// Checks an `Authorization: Bearer <token>` value against the `ADMIN_TOKEN` secret.
+fn admin_access(authorization: Option<&str>) -> AdminAccess {
+    let expected = match secret::get("ADMIN_TOKEN") {
+        Ok(Some(token)) if !token.is_empty() => token,
+        _ => return AdminAccess::Disabled,
+    };
+    match authorization.and_then(|v| v.strip_prefix("Bearer ")) {
+        Some(token) if constant_time_eq(token.as_bytes(), &expected) => AdminAccess::Granted,
+        _ => AdminAccess::Denied,
+    }
+}
+
+/// Compares two byte strings in time independent of where they differ.
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
