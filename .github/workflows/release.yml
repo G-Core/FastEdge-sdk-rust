@@ -15,6 +15,13 @@ on:
           - patch
           - minor
           - major
+          - prerelease
+          - release
+      pre_id:
+        description: 'Pre-release label, e.g. beta or rc. With patch/minor/major: start X.Y.Z-<label>.1. With prerelease: switch label. Leave empty for a stable release.'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   prepare:
@@ -29,7 +36,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
@@ -65,20 +72,60 @@ jobs:
 
       - name: Bump workspace version
         id: version
+        env:
+          BUMP: ${{ steps.bump.outputs.bump }}
+          PRE_ID: ${{ github.event.inputs.pre_id }}
         run: |
-          CURRENT=$(grep '^version' Cargo.toml | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
-          case "${{ steps.bump.outputs.bump }}" in
-            major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
-            minor) MINOR=$((MINOR+1)); PATCH=0 ;;
-            patch) PATCH=$((PATCH+1)) ;;
+          set -euo pipefail
+          # Version forms: X.Y.Z (stable) or X.Y.Z-<label>.<n> (pre-release, e.g. 0.5.0-beta.1).
+          CURRENT=$(sed -nE 's/^version = "([^"]+)"$/\1/p' Cargo.toml | head -1)
+          if ! [[ "$CURRENT" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([a-z]+)\.([0-9]+))?$ ]]; then
+            echo "::error::Unsupported current version '$CURRENT'"; exit 1
+          fi
+          MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}
+          LABEL=${BASH_REMATCH[5]}; N=${BASH_REMATCH[6]}
+          if [ -n "$PRE_ID" ] && ! [[ "$PRE_ID" =~ ^[a-z]+$ ]]; then
+            echo "::error::pre_id must be lowercase letters (e.g. beta, rc), got '$PRE_ID'"; exit 1
+          fi
+
+          case "$BUMP" in
+            major|minor|patch)
+              case "$BUMP" in
+                major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
+                minor) MINOR=$((MINOR+1)); PATCH=0 ;;
+                patch) PATCH=$((PATCH+1)) ;;
+              esac
+              NEW_VERSION="$MAJOR.$MINOR.$PATCH${PRE_ID:+-$PRE_ID.1}" ;;
+            prerelease)
+              if [ -z "$LABEL" ]; then
+                echo "::error::prerelease needs a pre-release current version; use patch/minor/major with pre_id to start one"; exit 1
+              fi
+              ID=${PRE_ID:-$LABEL}
+              if [ "$ID" = "$LABEL" ]; then N=$((N+1)); else N=1; fi
+              NEW_VERSION="$MAJOR.$MINOR.$PATCH-$ID.$N" ;;
+            release)
+              if [ -z "$LABEL" ] || [ -n "$PRE_ID" ]; then
+                echo "::error::release promotes a pre-release (e.g. 0.5.0-beta.2 -> 0.5.0) and takes no pre_id"; exit 1
+              fi
+              NEW_VERSION="$MAJOR.$MINOR.$PATCH" ;;
+            *) echo "::error::Unknown bump '$BUMP'"; exit 1 ;;
           esac
-          NEW_VERSION="$MAJOR.$MINOR.$PATCH"
-          sed -i "s/^version = \"[0-9]*\.[0-9]*\.[0-9]*\"/version = \"$NEW_VERSION\"/" Cargo.toml
-          sed -i "s|fastedge-derive = { path = \"derive\", version = \"[0-9]*\.[0-9]*\" }|fastedge-derive = { path = \"derive\", version = \"$MAJOR.$MINOR\" }|" Cargo.toml
+
+          # Cargo selects a pre-release only when the requirement names it: pin pre-releases
+          # exactly, keep "X.Y" for stable releases.
+          if [[ "$NEW_VERSION" == *-* ]]; then REQ="=$NEW_VERSION"; else REQ="$MAJOR.$MINOR"; fi
+
+          sed -i -E "s/^version = \"[^\"]+\"$/version = \"$NEW_VERSION\"/" Cargo.toml
+          sed -i -E "s|^fastedge-derive = \{ path = \"derive\", version = \"[^\"]+\" \}|fastedge-derive = { path = \"derive\", version = \"$REQ\" }|" Cargo.toml
+          grep -qF "fastedge-derive = { path = \"derive\", version = \"$REQ\" }" Cargo.toml
+          # Examples depend on the registry crate (CI patches in the repo SDK): keep their
+          # requirement matching the new version.
+          find examples -name Cargo.toml -not -path '*/target/*' -print0 | xargs -0 sed -i -E \
+            -e "s/^fastedge = \"[^\"]+\"/fastedge = \"$REQ\"/" \
+            -e "s/^(fastedge = \{ *version = )\"[^\"]+\"/\1\"$REQ\"/"
           cargo update --workspace
           echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
-          echo "New version: v$NEW_VERSION"
+          echo "New version: v$NEW_VERSION (requirement \"$REQ\")"
 
       - name: Commit version bump to release branch
         run: |
@@ -87,6 +134,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add Cargo.toml Cargo.lock
+          git add -u examples
           git commit -m "chore: bump version to ${{ steps.version.outputs.version }}"
           git push origin "$BRANCH"
 
@@ -113,7 +161,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
@@ -126,8 +174,9 @@ jobs:
       - name: Get version from Cargo.toml
         id: version
         run: |
-          VERSION=$(grep '^version' Cargo.toml | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          VERSION=$(sed -nE 's/^version = "([^"]+)"$/\1/p' Cargo.toml | head -1)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
           echo "Publishing version: v$VERSION"
 
       - name: Tag release
@@ -138,10 +187,12 @@ jobs:
           git push origin "v${{ steps.version.outputs.version }}"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: "v${{ steps.version.outputs.version }}"
           generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          make_latest: ${{ steps.version.outputs.prerelease == 'true' && 'false' || 'true' }}
 
       - name: Publish fastedge-derive to crates.io
         run: cargo publish -p fastedge-derive
