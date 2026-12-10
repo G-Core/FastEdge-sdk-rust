@@ -4,6 +4,23 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — proxy-wasm 0.2.6, Build Examples back on stable Rust
+
+### Overview
+CDN examples move to proxy-wasm 0.2.6, which links on Rust 1.100+, so Build Examples drops the Rust 1.99 pin (reverts `00389c7`, PR #100).
+
+### Decisions
+- proxy-wasm 0.2.6 (2026-12-10, "Fixed compatibility with Rust v1.100.0") picks the `proxy_wasm::main!` expansion from the compiler version in `build.rs`, so it no longer defines an `_initialize` that clashes with `crt1-reactor.o` on Rust 1.100+.
+- Examples require `proxy-wasm = "0.2.6"` (not `"0.2"`): an app copied from an example with an older lockfile would otherwise keep 0.2.5 and fail to link on current Rust.
+- Verified: all 23 proxy-wasm examples build with `--locked` on Rust 1.100.1 and 1.99.1; the other 28 examples build on 1.100.1.
+
+### Changes
+- `.github/workflows/build-examples.yaml` — `dtolnay/rust-toolchain@stable` again
+- 23 CDN example `Cargo.toml` (`proxy-wasm = "0.2.6"`) and `Cargo.lock` (0.2.5 → 0.2.6, adds `version_check`)
+- `fastedge-plugin-source/.generation-config.md`, `docs/CDN_APPS.md` — `proxy-wasm = "0.2.6"` and why
+
+---
+
 ## [2026-11-05] — db: dialect-neutral SQL; `Column.type_name`; example `db_sql_postgres`
 
 ### Overview
