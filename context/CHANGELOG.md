@@ -4,6 +4,21 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — CI: remove the repo FOSSA workflow
+
+### Overview
+`.github/workflows/fossa.yml` is removed: FOSSA coverage for this public repo comes from the organization's weekly FOSSA scan.
+
+### Decisions
+- The org FOSSA workflow (`required_workflows`, via ruleset) cannot run here: GitHub does not run workflows from a private repo on a public repo, and a public repo can only call public reusable workflows. So no in-repo replacement is possible either.
+- The security team confirmed that the weekly scan covers `FastEdge-sdk-rust`, so the repo's CI doesn't need FOSSA.
+- The removed workflow also installed the FOSSA CLI with an unpinned `curl … install-latest.sh | bash` from `master`.
+
+### Changes
+- `.github/workflows/fossa.yml` deleted.
+
+---
+
 ## [2026-12-10] — Release workflow: pre-releases (`0.5.0-beta.1`)
 
 ### Overview
