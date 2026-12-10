@@ -4,6 +4,26 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — Dependency security updates and Dependabot (FAST-43)
+
+### Overview
+Removed every RustSec vulnerability and yanked crate from the root and example lockfiles, and added Dependabot to keep them current.
+
+### Decisions
+- `rusty-s3` 0.5 → 0.12 in `s3upload` and `watermark`: 0.5 pulls `quick-xml` 0.30 (RUSTSEC-2026-0194/0195) and no 0.5.x release fixes it; 0.12 drops `quick-xml`. The examples' API calls are unchanged and a presigned URL at a fixed time is byte-identical between 0.5 and 0.12. The default `rustcrypto` backend is pure Rust and builds for `wasm32-wasip1`.
+- Lockfile-only updates for the rest (no `Cargo.toml` changes): `url` 2.5.9 (RUSTSEC-2026-0592), `serde_json` 1.0.157 (RUSTSEC-2026-0649/0650/0659), yanked `serde`/`serde_core`/`serde_derive` 1.0.229 → 1.0.230 and `pin-project-lite` 0.2.17 → 0.2.19.
+- `exr` 1.74.3 drops `pulp` and with it `paste` in `watermark`; `convert_image` still gets `paste` through `rav1e` (no fix upstream).
+- Yanked `num-modular` 0.6.6 in `custom_error_pages` pinned back to 0.6.5 (what a fresh resolve picks; `num-order` requires `^0.6`).
+- `instant` stays: `wstd` 0.6.8 (latest) still depends on `futures-lite` 1.
+
+### Changes
+- Root `Cargo.lock` and 36 example `Cargo.lock` files
+- `examples/http/basic/{s3upload,watermark}/Cargo.toml` — `rusty-s3 = "0.12"`
+- `.github/dependabot.yml` — weekly grouped updates for the SDK, examples and GitHub Actions
+- `context/development/BUILD_AND_CI.md` — Dependabot section and known informational warnings
+
+---
+
 ## [2026-09-14] — ProxyWasm cache module
 
 ### Overview
