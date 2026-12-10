@@ -776,11 +776,12 @@ impl From<::http::Response<body::Body>> for Response {
                 res.headers()
                     .iter()
                     // `to_str` rejects obs-text (bytes >= 0x80), which origins do send,
-                    // e.g. UTF-8 filenames in Content-Disposition. Don't panic on it.
+                    // e.g. UTF-8 filenames in Content-Disposition. Don't panic on it,
+                    // and don't lose it: see helper::header_value_to_string.
                     .map(|(name, value)| {
                         (
                             name.to_string(),
-                            String::from_utf8_lossy(value.as_bytes()).into_owned(),
+                            helper::header_value_to_string(value.as_bytes()),
                         )
                     })
                     .collect::<Vec<(String, String)>>(),
@@ -848,7 +849,7 @@ mod tests {
                     "content-disposition".to_string(),
                     "attachment; filename=\"café.md\"".to_string()
                 ),
-                ("x-latin1".to_string(), "caf\u{fffd}".to_string()),
+                ("x-latin1".to_string(), "café".to_string()),
             ]
         );
     }

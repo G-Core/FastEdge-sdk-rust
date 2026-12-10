@@ -69,6 +69,15 @@ fn invalid_list() -> Error {
     Error::Other("invalid list returned by host".to_string())
 }
 
+/// Splits a sorted-set entry into its member and score: the member bytes
+/// followed by the score as a little-endian `f64`. The member may be empty;
+/// an entry shorter than the score is invalid.
+fn split_score(entry: &[u8]) -> Option<(Vec<u8>, f64)> {
+    let at = entry.len().checked_sub(size_of::<f64>())?;
+    let (member, score) = entry.split_at(at);
+    Some((member.to_vec(), f64::from_le_bytes(score.try_into().ok()?)))
+}
+
 pub struct Store {
     handle: u32,
 }
@@ -142,6 +151,8 @@ impl Store {
     /// scores.
     ///
     /// Returns empty `Vec` if the key does not exist or min and max are out of score.
+    /// Members may be empty. A reply that is not a valid list of members and
+    /// scores is returned as `Error::Other`.
     pub fn zrange_by_score(&self, key: &str, min: f64, max: f64) -> Result<Vec<(Vec<u8>, f64)>, Error> {
         let mut return_data: *mut u8 = null_mut();
         let mut return_size: usize = 0;
@@ -163,23 +174,9 @@ impl Store {
                         let data: Vec<(Vec<u8>, f64)> = helper::deserialize_list(&data)
                             .ok_or_else(invalid_list)?
                             .into_iter()
-                            .map(|v| {
-                                let mut value = v.to_vec();
-                                let sz = size_of::<f64>();
-                                if value.len() > sz {
-                                    let npos = value.len() - sz;
-                                    let score = value.split_off(npos);
-                                    let score = f64::from_le_bytes(
-                                        <[u8; 8]>::try_from(&score[0..sz]).expect("Failed to convert score bytes to f64: expected 8 bytes"),
-                                    );
-                                    (value, score)
-                                } else {
-                                    // return an empty vector and 0.0 score if deserialization fails
-                                    // empty key should never happen
-                                    (vec![], 0.0)
-                                }
-                            })
-                            .collect();
+                            .map(split_score)
+                            .collect::<Option<_>>()
+                            .ok_or_else(invalid_list)?;
                         Ok(data)
                     } else {
                         Ok(vec![])
@@ -228,6 +225,8 @@ impl Store {
     /// Get the values associated with the specified `key` stored in sorted set ordered by f64 score
     ///
     /// Returns empty `Vec` if the key does not exist or min and max are out of index.
+    /// Members may be empty. A reply that is not a valid list of members and
+    /// scores is returned as `Error::Other`.
     pub fn zscan(&self, key: &str, pattern: &str) -> Result<Vec<(Vec<u8>, f64)>, Error> {
         let mut return_data: *mut u8 = null_mut();
         let mut return_size: usize = 0;
@@ -249,23 +248,9 @@ impl Store {
                         let data: Vec<(Vec<u8>, f64)> = helper::deserialize_list(&data)
                             .ok_or_else(invalid_list)?
                             .into_iter()
-                            .map(|v| {
-                                let mut value = v.to_vec();
-                                let sz = size_of::<f64>();
-                                if value.len() > sz {
-                                    let npos = value.len() - sz;
-                                    let score = value.split_off(npos);
-                                    let score = f64::from_le_bytes(
-                                        <[u8; 8]>::try_from(&score[0..sz]).expect("Failed to convert score bytes to f64: expected 8 bytes"),
-                                    );
-                                    (value, score)
-                                } else {
-                                    // return and empty vector and 0.0 score if deserialization fails
-                                    // empty key should never happen
-                                    (vec![], 0.0)
-                                }
-                            })
-                            .collect();
+                            .map(split_score)
+                            .collect::<Option<_>>()
+                            .ok_or_else(invalid_list)?;
                         Ok(data)
                     } else {
                         Ok(vec![])
@@ -295,5 +280,28 @@ impl Store {
                 status => Err(Error::Other(format!("unexpected status: {}", status))),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_score_keeps_member_and_score() {
+        let mut entry = b"member".to_vec();
+        entry.extend_from_slice(&1.5f64.to_le_bytes());
+        assert_eq!(split_score(&entry), Some((b"member".to_vec(), 1.5)));
+    }
+
+    #[test]
+    fn split_score_keeps_score_of_empty_member() {
+        assert_eq!(split_score(&(-2.0f64).to_le_bytes()), Some((vec![], -2.0)));
+    }
+
+    #[test]
+    fn split_score_rejects_truncated_entry() {
+        assert_eq!(split_score(b""), None);
+        assert_eq!(split_score(&[0u8; 7]), None);
     }
 }

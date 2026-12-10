@@ -111,11 +111,12 @@ impl TryFrom<(&Parts, &Body)> for http_client::Request {
             .headers
             .iter()
             // `to_str` rejects obs-text (bytes >= 0x80), e.g. UTF-8 in headers copied
-            // from the incoming request. Don't panic on it.
+            // from the incoming request. Don't panic on it, and don't lose it:
+            // non-UTF-8 values are mapped byte by byte (see header_value_to_string).
             .map(|(name, value)| {
                 (
                     name.to_string(),
-                    String::from_utf8_lossy(value.as_bytes()).into_owned(),
+                    crate::helper::header_value_to_string(value.as_bytes()),
                 )
             })
             .collect::<Vec<(String, String)>>();
@@ -168,7 +169,7 @@ mod tests {
             req.headers,
             vec![
                 ("x-name".to_string(), "café".to_string()),
-                ("x-latin1".to_string(), "caf\u{fffd}".to_string()),
+                ("x-latin1".to_string(), "café".to_string()),
             ]
         );
     }

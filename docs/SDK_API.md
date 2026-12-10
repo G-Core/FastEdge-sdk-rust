@@ -134,7 +134,7 @@ async fn main(_request: Request<Body>) -> anyhow::Result<Response<Body>> {
 pub fn http(attr: TokenStream, item: TokenStream) -> TokenStream
 ```
 
-Provided by the `fastedge` crate. Registers a synchronous function as the HTTP request handler using the FastEdge-specific WIT interface. Use this for applications that require synchronous execution or the `fastedge::send_request` client. New projects should prefer `#[wstd::http_server]`.
+Provided by the `fastedge` crate. Registers a synchronous function as the HTTP request handler using the FastEdge-specific WIT interface. This is the basic handler; use it for applications that require synchronous execution or the `fastedge::send_request` client. New projects should prefer `#[wstd::http_server]`.
 
 The decorated function must match the following signature:
 
@@ -154,6 +154,14 @@ fn <name>(req: fastedge::http::Request<fastedge::body::Body>) -> anyhow::Result<
 If the function returns `Err(e)`, the macro converts it to an HTTP `500 Internal Server Error` response with the generic body `Internal Server Error`. The error itself is printed to stdout (the application log) and is never sent to the client, because it may contain internal details such as backend addresses or queries. No panic occurs.
 
 If the incoming request cannot be decoded, or the returned response cannot be encoded, the response is also an HTTP `500` with the body `http request decode error` or `http response encode error` respectively.
+
+**Response header values:**
+
+A response header value that is valid UTF-8 is sent as is. Any other value (obs-text, bytes `0x80` and above) is mapped byte by byte: each byte becomes the character with the same number (`U+0000..=U+00FF`), and the value is never replaced with `U+FFFD`. This is the same mapping as ISO-8859-1 and as WHATWG "isomorphic decode".
+
+This is not a guess that the value is Latin-1. HTTP headers carry no charset. This mapping is used because it accepts any bytes and keeps distinct values distinct. The earlier `U+FFFD` replacement turned, for example, `caf\xE9` and `caf\xE8` into the same `caf�`.
+
+The conversion happens when the application hands the header to the host, and the host sends the characters as UTF-8. The recipient sees `café` for `caf\xE9`, cannot tell it apart from a `café` that was UTF-8 to begin with, and does not receive the original bytes. Applications that need exact header bytes should use `#[wstd::http_server]`.
 
 **Example — minimal handler:**
 
@@ -304,7 +312,7 @@ Sends a synchronous outbound HTTP request to a backend service and returns the r
 
 **Supported methods:** `GET`, `POST`, `PUT`, `DELETE`, `HEAD`, `PATCH`, `OPTIONS`. Any other method returns `Err(Error::UnsupportedMethod)`.
 
-Header values that are not valid UTF-8 are converted lossily (invalid bytes become `U+FFFD`) rather than causing a failure.
+**Request header values:** a header value that is valid UTF-8 is sent as is. Any other value (obs-text, bytes `0x80` and above) is mapped byte by byte to the character with the same number. This never causes a failure and never produces `U+FFFD`. See [Response header values](#fastedgehttp-basic) for the full description of this mapping, which is the same for request and response headers.
 
 **Errors:**
 
