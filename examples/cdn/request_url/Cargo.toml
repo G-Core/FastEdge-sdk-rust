@@ -10,5 +10,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 log = "0.4"
-proxy-wasm = "0.2"
+proxy-wasm = "0.2.6"
 querystring = "1.1"
