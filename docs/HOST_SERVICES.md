@@ -2,7 +2,7 @@
 
 Host-provided service modules for key-value storage, secret management, configuration dictionaries, diagnostic utilities, and customer-owned SQL databases.
 
-The host-service modules documented here (`fastedge::key_value`, `fastedge::secret`, `fastedge::dictionary`, `fastedge::utils`, `fastedge::db::sql`) are part of the standard `fastedge` crate. No additional Cargo.toml changes are needed beyond the standard `fastedge` dependency to use these services. The only exception is the typed-row helpers in `fastedge::db::sql`, which require the `json` feature (see [Typed Rows (`json` feature)](#typed-rows-json-feature)).
+The host-service modules documented here (`fastedge::key_value`, `fastedge::secret`, `fastedge::dictionary`, `fastedge::utils`, `fastedge::db::sql`) are part of the standard `fastedge` crate. No additional Cargo.toml changes are needed beyond the standard `fastedge` dependency to use these services. The exceptions are `fastedge::db::sql`, which ships in the beta release `0.5.0-beta.1` (see [SQL Database (Beta)](#sql-database-beta)), and its typed-row helpers, which also require the `json` feature (see [Typed Rows (`json` feature)](#typed-rows-json-feature)).
 
 ---
 
@@ -411,7 +411,7 @@ CDN apps use `fastedge::proxywasm::utils` instead — see [CDN_APPS.md](CDN_APPS
 
 ## SQL Database (Beta)
 
-`fastedge::db::sql` is in beta; its API may change.
+`fastedge::db::sql` is in beta; its API may change. It ships in the beta release `0.5.0-beta.1`, so every `Cargo.toml` in this section pins that version exactly. Cargo selects a pre-release only when the requirement names it, so `fastedge = "0.4"` (or any plain `0.x` requirement) does not include `db`.
 
 The module gives an app access to a SQL database that the customer owns. The database is bound to the app by name (for example `"main"`). The binding is made in the app's configuration, outside the code: the host holds the connection details, and the app only knows the name.
 
@@ -516,7 +516,7 @@ Add the dependencies to `Cargo.toml`:
 
 ```toml
 [dependencies]
-fastedge = "0.4.5"
+fastedge = "=0.5.0-beta.1"
 wstd = "0.6"
 anyhow = "1"
 ```
@@ -609,7 +609,7 @@ With the `json` feature enabled, rows decode into any `serde::Deserialize` type 
 
 ```toml
 [dependencies]
-fastedge = { version = "0.4.5", features = ["json"] }
+fastedge = { version = "=0.5.0-beta.1", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wstd = "0.6"
@@ -632,15 +632,15 @@ pub fn rows_as<T: DeserializeOwned>(result: QueryResult) -> Result<Vec<T>, Query
 
 Column values map to JSON before decoding:
 
-| SQL value                       | Decoded as                                    |
-| ------------------------------- | --------------------------------------------- |
-| `NULL`                          | `None` / JSON `null`                          |
+| SQL value                       | Decoded as                                     |
+| ------------------------------- | ---------------------------------------------- |
+| `NULL`                          | `None` / JSON `null`                           |
 | `json` / `jsonb`                | Parsed JSON, so a field can be a nested struct |
-| `int4`, `int8`                  | JSON number                                   |
-| `float8` (finite)               | JSON number                                   |
-| `float8` NaN or infinity        | String, so an `f64` field fails to decode     |
-| `numeric` and text-format types | String                                        |
-| `bytea`                         | Byte array                                    |
+| `int4`, `int8`                  | JSON number                                    |
+| `float8` (finite)               | JSON number                                    |
+| `float8` NaN or infinity        | String, so an `f64` field fails to decode      |
+| `numeric` and text-format types | String                                         |
+| `bytea`                         | Byte array                                     |
 
 Timestamps, `uuid`, and other text-format types decode as strings.
 
@@ -652,9 +652,9 @@ Decoding fails with `QueryAsError::Decode` when:
 
 #### QueryAsError
 
-| Variant                      | Description                                   |
-| ---------------------------- | --------------------------------------------- |
-| `QueryAsError::Db(Error)`    | The database or host reported an error        |
+| Variant                        | Description                                     |
+| ------------------------------ | ----------------------------------------------- |
+| `QueryAsError::Db(Error)`      | The database or host reported an error          |
 | `QueryAsError::Decode(String)` | A row could not be decoded into the target type |
 
 ```rust,no_run
@@ -699,7 +699,7 @@ async fn main(_request: Request<Body>) -> anyhow::Result<Response<Body>> {
 | `Error::Config(DbError)`    | The binding is misconfigured; not retryable without a configuration change |
 | `Error::Connection(String)` | The database could not be reached (network, DNS, TLS, backend unavailable) |
 | `Error::Timeout`            | The call exceeded the host's time limit; outcome unknown                   |
-| `Error::Limit(String)`     | A host or backend limit was exceeded (response size, statements per batch) |
+| `Error::Limit(String)`      | A host or backend limit was exceeded (response size, statements per batch) |
 | `Error::Query(DbError)`     | The database rejected the statement (syntax, constraint, permission, ...)  |
 | `Error::InternalError`      | An unexpected internal error occurred                                      |
 

@@ -12,6 +12,7 @@ The beta SDK exposes only `fastedge::db::sql`, documented as running on the host
 ### Decisions
 - No `db::postgres` module (the slim variant): the WIT is dialect-neutral, and the docs say the backend is PostgreSQL and the SQL is PostgreSQL SQL, with SQLSTATE codes in `DbError::code`.
 - The docs do not describe the `FASTEDGE_DB_*` secrets: that binding is a local POC mechanism.
+- The docs pin `fastedge = "=0.5.0-beta.1"` in the SQL section: Cargo selects a pre-release only when the requirement names it, so a plain `0.x` requirement would resolve to a release without `db`. The repo example keeps its `path` dependency.
 
 ### Changes
 - `src/db.rs`: the `sql` module doc names the PostgreSQL backend, PostgreSQL syntax and SQLSTATE codes.
