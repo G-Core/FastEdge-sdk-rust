@@ -76,7 +76,7 @@ Environment: `RUSTFLAGS="-Dwarnings"` — all warnings treated as errors.
 
 ## Build Examples (`.github/workflows/build-examples.yaml`)
 
-Builds every example (`examples/cdn/*` and `examples/http/basic/*` for `wasm32-wasip1`, `examples/http/wasi/*` for `wasm32-wasip2`) on Rust 1.99 (see the comment in the workflow), **against the SDK in the checkout**: for examples that depend on `fastedge`, it runs `cargo update --package fastedge` and `cargo build --locked` with `--config 'patch.crates-io.fastedge.path="$GITHUB_WORKSPACE"'`. All other dependencies stay pinned by the example's own `Cargo.lock`; the repository files are not changed.
+Builds every example (`examples/cdn/*` and `examples/http/basic/*` for `wasm32-wasip1`, `examples/http/wasi/*` for `wasm32-wasip2`) on stable Rust, **against the SDK in the checkout**: for examples that depend on `fastedge`, it runs `cargo update --package fastedge` and `cargo build --locked` with `--config 'patch.crates-io.fastedge.path="$GITHUB_WORKSPACE"'`. All other dependencies stay pinned by the example's own `Cargo.lock`; the repository files are not changed. `./build-examples.sh` does the same locally and restores each example's `Cargo.lock` afterwards (`FASTEDGE_FROM_REGISTRY=1` builds against crates.io instead).
 
 If `fastedge` still resolves from crates.io after the update (the patch was not used), the job fails. This happens when the SDK version moves past the example's requirement, e.g. after a release bumps the workspace to 0.5.0 while examples still ask for `fastedge = "0.4"`: bump the examples' requirement together with the release.
 
