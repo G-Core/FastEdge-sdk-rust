@@ -113,6 +113,16 @@ License compliance checking via FOSSA. Runs on push to ensure all dependencies m
 
 ---
 
+## Dependency Updates (`.github/dependabot.yml`)
+
+Dependabot opens weekly grouped update PRs for three scopes: the root SDK workspace, every example crate (`examples/cdn/*`, `examples/http/basic/*`, `examples/http/wasi/*` — each is its own workspace root with its own `Cargo.lock`), and the GitHub Actions used by the workflows.
+
+Known RustSec warnings with no upstream fix (informational, not vulnerabilities):
+- `instant` (unmaintained) — via `wstd 0.6` → `futures-lite 1` → `fastrand 1`, in the wasi examples
+- `paste` (unmaintained) — via `ravif` → `rav1e`, in `examples/cdn/convert_image`
+
+---
+
 ## Example Build Pattern
 
 Each example is a **standalone crate** that must be independent of the root workspace. Every example `Cargo.toml` **must** start with an empty `[workspace]` table — this tells Cargo the example is its own workspace root and prevents it from being absorbed by the parent SDK workspace.

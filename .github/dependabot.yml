@@ -1,0 +1,36 @@
+version: 2
+updates:
+  # Core SDK workspace (fastedge + fastedge-derive)
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      sdk-dependencies:
+        patterns:
+          - "*"
+
+  # Standalone example crates. Each example is its own [workspace] root with
+  # its own Cargo.lock, so Dependabot must be pointed at each directory.
+  # Updates are grouped into a single PR per directory to limit PR noise.
+  - package-ecosystem: "cargo"
+    directories:
+      - "/examples/cdn/*"
+      - "/examples/http/basic/*"
+      - "/examples/http/wasi/*"
+    schedule:
+      interval: "weekly"
+    groups:
+      example-dependencies:
+        patterns:
+          - "*"
+
+  # Keep GitHub Actions used by the workflows up to date.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
