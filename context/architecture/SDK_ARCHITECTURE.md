@@ -83,6 +83,8 @@ Key conversions in `src/lib.rs`:
 | `From<http::Response<Body>> for Response` | http crate → bindgen |
 | `TryFrom<Response> for http::Response<Body>` | bindgen → http crate |
 
+WIT header values are `string` (`list<tuple<string, string>>` in `wit/http.wit`), so the two http → bindgen conversions (`From<http::Response<Body>> for Response` and, in `src/http_client.rs`, `TryFrom<(&Parts, &Body)> for http_client::Request`) go through `helper::header_value_to_string`: a valid UTF-8 value is kept as is, any other value (obs-text) is mapped byte by byte to U+0000..=U+00FF (the Latin-1 / WHATWG isomorphic-decode mapping, chosen because it accepts any bytes and keeps distinct values distinct, not because the value is assumed to be Latin-1). The recipient gets UTF-8 text and cannot recover the original bytes. Never `to_str` (panics on obs-text) and never `from_utf8_lossy` (loses the bytes). The `wstd` / `wasi:http` path carries header values as bytes and is not affected.
+
 ---
 
 ## Body Type

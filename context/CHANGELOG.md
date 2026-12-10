@@ -4,6 +4,24 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — Header values and sorted-set decoding (FAST-43)
+
+### Overview
+Non-UTF-8 header values are no longer corrupted, and sorted-set replies keep empty members and reject truncated entries.
+
+### Decisions
+- Header values (WIT `string`): valid UTF-8 is kept as is; any other value is mapped byte by byte to U+0000..=U+00FF (the Latin-1 / WHATWG isomorphic-decode mapping) instead of `from_utf8_lossy`. This is not an assumption that headers are Latin-1 (they carry no charset): it is the only byte-to-char mapping that accepts any bytes and keeps distinct values distinct. It is not reversible for the recipient: the host sends UTF-8, so `caf\xE9` arrives as the same `café` a UTF-8 value would. Windows-1252 (5 undefined bytes) and charset detection (unreliable on short values) were rejected. Chosen with the user over keeping lossy (loses information, merges distinct values), rejecting (breaks apps that forward obs-text from origins) and dropping the header. Exact bytes still cannot cross the WIT `string` boundary: the host sends the characters as UTF-8. Applies to `#[fastedge::http]` responses and `send_request` requests only; `wstd` / `wasi:http` carries bytes.
+- Sorted sets: `split_score` replaces the `len > 8` check, so an empty member keeps its score instead of becoming `(vec![], 0.0)`, and an entry shorter than 8 bytes fails the whole reply with `Error::Other("invalid list returned by host")` instead of a placeholder.
+
+### Changes
+- `src/helper.rs` — `header_value_to_string` and tests
+- `src/lib.rs`, `src/http_client.rs` — use it; tests expect `café` for `caf\xE9`
+- `src/proxywasm/key_value.rs` — `split_score` shared by `zrange_by_score` and `zscan`, tests, rustdoc
+- `fastedge-plugin-source/.generation-config.md`, `context/architecture/SDK_ARCHITECTURE.md`, `context/architecture/HOST_SDK_CONTRACT.md` — new behavior
+- `docs/` regenerated
+
+---
+
 ## [2026-12-09] — SDK hardening: handler errors, KV list decoding, ProxyWasm panics (FAST-43)
 
 ### Overview
