@@ -2,10 +2,13 @@
 //!
 //! The connection details stay with the host; the app only knows the binding name.
 
-/// SQL database, `gcore:db/sql-sync`. The SQL dialect (placeholders, types, error codes) is that of
-/// the database bound to the name; PostgreSQL on Neon in the POC.
+/// SQL database, `gcore:db/sql-sync`.
 ///
-/// Calls are blocking. Parameters use positional placeholders (`$1`, `$2`, ...).
+/// The interface is dialect-neutral, but the host's SQL backend is PostgreSQL: write PostgreSQL SQL
+/// (`$1`, `$2`, ... placeholders, `RETURNING`, `jsonb`, ...), and error codes are PostgreSQL
+/// SQLSTATEs (e.g. `"23505"` for a unique violation, in [`DbError::code`]).
+///
+/// Calls are blocking. Each `query` auto-commits; each `batch` runs in one transaction.
 ///
 /// # Examples
 ///
@@ -110,11 +113,32 @@ pub mod sql {
         /// `json`/`jsonb` columns are parsed, so a field can be a nested struct. `int8` is a
         /// JSON number, `numeric` and text-format types (timestamps, uuid, ...) are strings,
         /// `bytea` is a byte array, `NULL` is `None`.
+        ///
+        /// Fails with [`QueryAsError::Decode`] if two columns share a name (alias one of them)
+        /// or a row's length differs from the column count.
         pub fn rows_as<T: DeserializeOwned>(result: QueryResult) -> Result<Vec<T>, QueryAsError> {
+            let mut names = std::collections::HashSet::with_capacity(result.columns.len());
+            if let Some(c) = result
+                .columns
+                .iter()
+                .find(|c| !names.insert(c.name.as_str()))
+            {
+                return Err(QueryAsError::Decode(format!(
+                    "duplicate column name `{}`; alias one of the columns",
+                    c.name
+                )));
+            }
             result
                 .rows
                 .into_iter()
                 .map(|row| {
+                    if row.len() != result.columns.len() {
+                        return Err(QueryAsError::Decode(format!(
+                            "row has {} values for {} columns",
+                            row.len(),
+                            result.columns.len()
+                        )));
+                    }
                     let obj: Map<String, Json> = result
                         .columns
                         .iter()
@@ -142,51 +166,73 @@ pub mod sql {
                 Value::Bytes(b) => b.into(),
             }
         }
-    }
-}
 
-/// Database KV (regional, durable, writable key-value), `gcore:db/kv-sync`.
-///
-/// Not Edge Storage ([`crate::key_value`], read-only, replicated to every edge) and not the
-/// PoP-local cache. Calls are blocking. Values are bytes and must be valid UTF-8 for now.
-///
-/// Within one request, reads see the request's own writes. Other requests may see a write only
-/// after it has replicated (eventually, for a database with read replicas in other regions).
-///
-/// # Examples
-///
-/// ```no_run
-/// use fastedge::db::kv::{Database, Op, SetCondition, SetOp, SetOptions, IncrOp};
-///
-/// let db = Database::open("main")?;
-/// db.set("greeting", b"hello", SetOptions::default())?;
-/// let visits = db.incr("visits", 1)?;
-///
-/// // Atomic: create a 60 s window counter if missing, then count this request.
-/// let results = db.batch(&[
-///     Op::Set(SetOp {
-///         key: "rl:ann".into(),
-///         value: b"0".to_vec(),
-///         options: SetOptions { ttl_ms: Some(60_000), condition: SetCondition::IfNotExists },
-///     }),
-///     Op::Incr(IncrOp { key: "rl:ann".into(), delta: 1 }),
-/// ])?;
-/// # Ok::<(), fastedge::db::kv::Error>(())
-/// ```
-pub mod kv {
-    #[doc(inline)]
-    pub use crate::gcore::db::kv_sync::Database;
-    #[doc(inline)]
-    pub use crate::gcore::db::kv_types::{
-        Error, ExpireOp, IncrOp, KvValue, Op, OpError, OpResult, SetCondition, SetOp, SetOptions,
-    };
+        #[cfg(test)]
+        mod tests {
+            use super::super::Column;
+            use super::*;
+            use serde_json::json;
 
-    /// Always write, no expiry.
-    impl Default for SetOptions {
-        fn default() -> Self {
-            Self {
-                ttl_ms: None,
-                condition: SetCondition::Always,
+            fn result(columns: &[&str], rows: Vec<Vec<Value>>) -> QueryResult {
+                let row_count = rows.len() as u64;
+                let columns = columns
+                    .iter()
+                    .map(|c| Column {
+                        name: c.to_string(),
+                        type_name: String::new(),
+                    })
+                    .collect();
+                QueryResult {
+                    columns,
+                    rows,
+                    row_count,
+                }
+            }
+
+            #[test]
+            fn decodes_rows() {
+                let r = result(
+                    &["id", "name"],
+                    vec![
+                        vec![Value::Int64(1), Value::Text("a".into())],
+                        vec![Value::Int64(2), Value::Null],
+                    ],
+                );
+                let rows: Vec<Json> = rows_as(r).unwrap();
+                assert_eq!(
+                    rows,
+                    [
+                        json!({"id": 1, "name": "a"}),
+                        json!({"id": 2, "name": null})
+                    ]
+                );
+            }
+
+            #[test]
+            fn rejects_duplicate_column_names() {
+                let r = result(&["id", "name", "id"], vec![]);
+                let err = rows_as::<Json>(r).unwrap_err();
+                assert!(
+                    matches!(err, QueryAsError::Decode(m) if m.contains("duplicate column name `id`"))
+                );
+            }
+
+            #[test]
+            fn rejects_short_row() {
+                let r = result(&["id", "name"], vec![vec![Value::Int64(1)]]);
+                let err = rows_as::<Json>(r).unwrap_err();
+                assert!(
+                    matches!(err, QueryAsError::Decode(m) if m.contains("1 values for 2 columns"))
+                );
+            }
+
+            #[test]
+            fn rejects_long_row() {
+                let r = result(
+                    &["id", "name"],
+                    vec![vec![Value::Int64(1), Value::Null, Value::Int64(3)]],
+                );
+                assert!(matches!(rows_as::<Json>(r), Err(QueryAsError::Decode(_))));
             }
         }
     }

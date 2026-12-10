@@ -4,6 +4,23 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — db: ship `db::sql` only (beta), document SQL in HOST_SERVICES
+
+### Overview
+The beta SDK exposes only `fastedge::db::sql`, documented as running on the host's PostgreSQL backend.
+
+### Decisions
+- No `db::postgres` module (the slim variant): the WIT is dialect-neutral, and the docs say the backend is PostgreSQL and the SQL is PostgreSQL SQL, with SQLSTATE codes in `DbError::code`.
+- The docs do not describe the `FASTEDGE_DB_*` secrets: that binding is a local POC mechanism.
+
+### Changes
+- `src/db.rs`: the `sql` module doc names the PostgreSQL backend, PostgreSQL syntax and SQLSTATE codes.
+- `src/db.rs`: `rows_as` (and so `query_as`) returns `QueryAsError::Decode` on duplicate column names, which used to make the last column silently win, and on a row whose length differs from the column count, which `zip` used to truncate silently. Unit tests cover both.
+- `wit` submodule moved to FastEdge-wit main (`57b273e`).
+- `.generation-config.md`: HOST_SERVICES gains the `db::sql` source files, required content and an "SQL Database (Beta)" section; `generate-docs.sh` and `manifest.json` were updated to match. `docs/HOST_SERVICES.md` was regenerated, and its four SQL examples compile for `wasm32-wasip2`.
+
+---
+
 ## [2026-12-10] — proxy-wasm 0.2.6, Build Examples back on stable Rust
 
 ### Overview
@@ -39,25 +56,6 @@ database's, and the host picks the backend from the binding's configuration. Sti
 - `src/db.rs` — module docs describe the dialect as the bound database's
 - `examples/http/wasi/db_sql/` → `examples/http/wasi/db_sql_postgres/`
 
-## [2026-10-27] — POC: `fastedge::db::kv` (gcore:db/kv-sync@0.1.0)
-
-### Overview
-Added `fastedge::db::kv`: Database KV (regional, durable, writable; Upstash Redis in the POC) bound
-to the app by name; the host holds the credentials.
-
-### Decisions
-- Sync interface `kv-sync`, like `sql-sync`; the plain `kv` name is reserved for an async variant
-  (JS SDK).
-- Re-export the generated types as is (`Database`, `Op`, `OpResult`, `SetOptions`, ...), plus
-  `Default for SetOptions` (always write, no expiry). No other wrapper.
-- Example mirrors the JS SDK `examples/db-kv` (same keys, limits, responses).
-
-### Changes
-- `wit` submodule → FastEdge-wit `feat/db-interface-kv` ca89dc6 (`kv-types`, `kv-sync`)
-- `src/lib.rs` — `with:` generates `gcore:db/kv-types@0.1.0` and `gcore:db/kv-sync@0.1.0`
-- `src/db.rs` — `db::kv` module
-- `examples/http/wasi/db_kv/` — new wstd example; `examples/README.md` entry
-
 ## [2026-10-27] — db: bind `gcore:db/sql-sync` (WIT split)
 
 ### Overview
@@ -80,7 +78,7 @@ FastEdge-wit split `gcore:db/sql` into `sql-types` + `sql-sync`, mirroring `cach
 Added `fastedge::db::sql`: SQL database (PostgreSQL, Neon in the POC) bound to the app by name; the host holds the credentials.
 
 ### Decisions
-- Module path `fastedge::db::sql` mirrors the WIT package `gcore:db/sql`, and keeps it apart from `fastedge::key_value` (Edge Storage). Upstash KV will follow as `fastedge::db::kv`.
+- Module path `fastedge::db::sql` mirrors the WIT package `gcore:db/sql`, and keeps it apart from `fastedge::key_value` (Edge Storage).
 - Re-export the generated types (`Database`, `Value`, `QueryResult`, `Error`, `DbError`, ...) as is, plus a thin layer: `params!` / `ToSql` for parameters, and `QueryAs::query_as::<T>` / `rows_as` decoding rows by column name via serde_json.
 - `query_as` is behind the existing `json` feature (now also enables optional `serde`), so the default build gains no deps. Alternatives: sqlx/diesel (own the connection, don't fit), a custom serde Deserializer (more code, same result).
 - Calls are blocking (sync WIT). Async (futures / WASI p3) is an open decision; see coordinator `db-integration/context/async-calls.md`.
