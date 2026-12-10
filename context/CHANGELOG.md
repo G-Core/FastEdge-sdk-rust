@@ -4,6 +4,30 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — CI runs tests, audits examples, builds examples against the repo SDK (FAST-43)
+
+### Overview
+CI now runs unit tests and doctests, checks the build without default features, scans every example lockfile with RustSec, and builds the examples against the SDK in the checkout.
+
+### Decisions
+- Examples keep `fastedge = "0.4"` from crates.io (copyable as is), but Build Examples patches `fastedge` to the checkout (`cargo update --package fastedge` + `--locked` build with `patch.crates-io`). Chosen with the user over keeping the crates.io build (never tests the SDK being changed) or running both (one of the two always fails between a breaking change and its release). The job fails if the patch is not used, so a version bump that leaves examples behind cannot silently fall back to crates.io.
+- This immediately caught `examples/cdn/large_env_variable` breaking on the `proxywasm::dictionary::get` `Result` API (#101); adapted here. It now builds only against the repo SDK until 0.5.0 is released.
+- Doctests: dev-dependencies `anyhow`, `proxy-wasm`, `wstd` instead of `ignore`, so the examples are compiled. Handlers named `main` and `proxy_wasm::main!` (which defines `extern "C" fn main` on native targets) get a hidden `# #![no_main]`; the visible examples are unchanged. The Component Model `dictionary` example was wrong (`get` returns `Option<String>`) and is fixed.
+- `helper::deserialize_list` and its tests are gated on `proxywasm`, so `--no-default-features` builds with `-Dwarnings`.
+- Example audit uses `cargo audit` per lockfile; only vulnerabilities fail. `RUSTSEC-2023-0071` (`rsa`, HS256-only `cdn/jwt`) is ignored for that lockfile only.
+- Example lockfiles are not refreshed to `fastedge` 0.4.5 here: CI no longer uses the locked `fastedge`, and Dependabot (#103) keeps it current.
+
+### Changes
+- `.github/workflows/ci.yaml` — tests and doctests on the host target, `--no-default-features` checks, `audit-examples` job
+- `.github/workflows/build-examples.yaml` — one step that builds all examples against the repo SDK
+- `Cargo.toml` — doctest dev-dependencies
+- `src/lib.rs`, `src/proxywasm/cache.rs`, `src/proxywasm/key_value.rs` — doctests compile
+- `src/helper.rs` — `deserialize_list` behind `proxywasm`
+- `examples/cdn/large_env_variable/src/lib.rs` — handles `dictionary::get` as `Result`
+- `context/development/BUILD_AND_CI.md` — CI, Build Examples, example dependency pattern
+
+---
+
 ## [2026-12-10] — Header values and sorted-set decoding (FAST-43)
 
 ### Overview

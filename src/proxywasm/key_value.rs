@@ -4,7 +4,8 @@
 //!
 //! An example of using FastEdge Key-Value store looks like:
 //!
-//! ```
+//! ```no_run
+//! # #![no_main]
 //! use fastedge::proxywasm::key_value::Store;
 //! use proxy_wasm::traits::*;
 //! use proxy_wasm::types::*;
