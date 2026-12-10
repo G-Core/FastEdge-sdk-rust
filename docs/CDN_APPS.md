@@ -37,7 +37,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-proxy-wasm = "0.2"
+proxy-wasm = "0.2.6"
 log = "0.4"
 ```
 
@@ -53,9 +53,11 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-proxy-wasm = "0.2"
+proxy-wasm = "0.2.6"
 fastedge = { version = "0.4", features = ["proxywasm"] }
 ```
+
+Every CDN app must depend on `proxy-wasm = "0.2.6"` or later. With Rust 1.100 or newer, `proxy-wasm` 0.2.5 and older fail to link a `wasm32-wasip1` `cdylib` with `rust-lld: error: duplicate symbol: _initialize`.
 
 The `proxywasm` feature flag is required to access `fastedge::proxywasm::*`. Without it, `fastedge` only exposes Component Model APIs, which are not available in the proxy-wasm environment.
 
