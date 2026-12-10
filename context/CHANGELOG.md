@@ -4,6 +4,23 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — Release workflow: pre-releases (`0.5.0-beta.1`)
+
+### Overview
+`release.yml` can cut pre-releases: new `bump` choices `prerelease` / `release` and a `pre_id` input.
+
+### Decisions
+- Version forms are `X.Y.Z` and `X.Y.Z-<label>.<n>` only (label: lowercase letters). `patch`/`minor`/`major` with `pre_id` start `<label>.1`; `prerelease` increments `n` or switches label; `release` drops the suffix.
+- Cargo selects a pre-release only when the requirement names it, so for pre-releases the `fastedge-derive` requirement and every example's `fastedge` requirement are pinned exactly (`=X.Y.Z-label.N`); stable releases keep `"X.Y"`. Without the example rewrite, a minor bump (0.4 → 0.5) would also leave the examples on the old series.
+- Example lockfiles are not updated by the release PR: the version is not on crates.io yet, and Build Examples (with the repo-SDK patch) re-resolves `fastedge` itself.
+- GitHub release is marked `prerelease` and not `latest` for pre-release versions.
+
+### Changes
+- `.github/workflows/release.yml`: inputs, version computation, requirement rewrites, `git add -u examples`, publish version parsing, release flags.
+- `context/development/BUILD_AND_CI.md`: bump table.
+
+---
+
 ## [2026-12-10] — proxy-wasm 0.2.6, Build Examples back on stable Rust
 
 ### Overview
