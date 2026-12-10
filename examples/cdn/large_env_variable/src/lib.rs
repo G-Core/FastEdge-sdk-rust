@@ -46,7 +46,14 @@ impl HttpContext for LargeEnvContext {
     fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
         // Use dictionary::get for environment variables that may exceed 64KB.
         // For normal-sized env vars, use std::env::var() instead.
-        let config = dictionary::get("LARGE_CONFIG").unwrap_or_default();
+        // `Ok(None)` means the variable is not set; `Err` carries the host status.
+        let config = match dictionary::get("LARGE_CONFIG") {
+            Ok(value) => value.unwrap_or_default(),
+            Err(status) => {
+                println!("dictionary::get failed: host status {}", status);
+                String::new()
+            }
+        };
 
         let size = config.len();
         println!("LARGE_CONFIG size: {} bytes", size);

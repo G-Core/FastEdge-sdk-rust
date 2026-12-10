@@ -49,6 +49,7 @@
 //! Create a simple HTTP handler:
 //!
 //! ```no_run
+//! # #![no_main]
 //! use anyhow::Result;
 //! use fastedge::body::Body;
 //! use fastedge::http::{Request, Response, StatusCode};
@@ -115,6 +116,7 @@
 //! ### Making HTTP Requests
 //!
 //! ```no_run
+//! # #![no_main]
 //! use anyhow::Result;
 //! use fastedge::body::Body;
 //! use fastedge::http::{Method, Request, Response, StatusCode};
@@ -142,6 +144,7 @@
 //! ### Using Key-Value Storage
 //!
 //! ```no_run
+//! # #![no_main]
 //! use anyhow::Result;
 //! use fastedge::body::Body;
 //! use fastedge::http::{Request, Response, StatusCode};
@@ -170,6 +173,7 @@
 //! ### Accessing Secrets
 //!
 //! ```no_run
+//! # #![no_main]
 //! use anyhow::Result;
 //! use fastedge::body::Body;
 //! use fastedge::http::{Request, Response, StatusCode};
@@ -200,6 +204,7 @@
 //! ### Using the Cache
 //!
 //! ```no_run
+//! # #![no_main]
 //! use anyhow::Result;
 //! use fastedge::body::Body;
 //! use fastedge::cache;
@@ -275,11 +280,9 @@ wit_bindgen::generate!({
 /// use fastedge::dictionary;
 ///
 /// // Get a configuration value
-/// if let Some(config) = dictionary::get("api_endpoint")? {
-///     let endpoint = String::from_utf8_lossy(&config);
+/// if let Some(endpoint) = dictionary::get("api_endpoint") {
 ///     println!("API endpoint: {}", endpoint);
 /// }
-/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub mod dictionary {
     #[doc(inline)]

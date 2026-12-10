@@ -6,7 +6,8 @@
 //!
 //! An example of using the FastEdge cache looks like:
 //!
-//! ```
+//! ```no_run
+//! # #![no_main]
 //! use fastedge::proxywasm::cache;
 //! use proxy_wasm::traits::*;
 //! use proxy_wasm::types::*;

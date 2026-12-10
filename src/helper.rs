@@ -22,6 +22,8 @@
 /// or `None` if the buffer does not hold a complete list in this format (for
 /// example a truncated reply or counts and sizes that point past its end).
 /// An empty buffer is an empty list.
+// Only the ProxyWasm KV wrappers decode host lists.
+#[cfg(feature = "proxywasm")]
 pub(crate) fn deserialize_list(bytes: &[u8]) -> Option<Vec<&[u8]>> {
     if bytes.is_empty() {
         return Some(Vec::new());
@@ -89,6 +91,7 @@ mod tests {
         assert_eq!(header_value_to_string(b""), "");
     }
 
+    #[cfg(feature = "proxywasm")]
     fn serialize_list(list: Vec<&[u8]>) -> Vec<u8> {
         let size = list.iter().fold(4, |size, v| size + v.len() + 5);
 
@@ -106,6 +109,7 @@ mod tests {
         bytes
     }
 
+    #[cfg(feature = "proxywasm")]
     #[test]
     fn test_serialize_list() {
         let list = vec![
@@ -120,6 +124,7 @@ mod tests {
         assert_eq!(list, deserialized);
     }
 
+    #[cfg(feature = "proxywasm")]
     #[test]
     fn test_empty_lists() {
         assert_eq!(Some(vec![]), deserialize_list(&[]));
@@ -131,6 +136,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "proxywasm")]
     #[test]
     fn test_invalid_lists() {
         let valid = serialize_list(vec![b"hello", b"world"]);

@@ -30,29 +30,41 @@ jobs:
           toolchain: "1.99"
           targets: wasm32-wasip1, wasm32-wasip2
 
-      - name: Build CDN examples (wasm32-wasip1)
+      # Examples depend on `fastedge = "0.x"` from crates.io so they can be
+      # copied out of the repo as is. CI builds them against the SDK in this
+      # checkout instead, so an SDK change that breaks an example fails here.
+      # Every other dependency stays pinned by the example's own Cargo.lock.
+      # If the patch is not used (e.g. the SDK moved to a new minor version and
+      # the example still asks for the old one), the build fails: update the
+      # example's `fastedge` requirement.
+      - name: Build examples against the repo SDK
         run: |
-          for dir in examples/cdn/*/; do
-            [ -f "$dir/Cargo.toml" ] || continue
-            echo "::group::$dir"
-            (cd "$dir" && cargo build --release --locked --target wasm32-wasip1)
+          patch="patch.crates-io.fastedge.path=\"$GITHUB_WORKSPACE\""
+          build() {
+            local dir=$1 target=$2
+            echo "::group::$dir ($target)"
+            # `set -e` does not apply inside `( ... ) || status=1`, so every
+            # command exits explicitly on failure.
+            (
+              cd "$dir" || exit 1
+              if grep -q '^name = "fastedge"$' Cargo.lock; then
+                cargo update --package fastedge --config "$patch" || exit 1
+                if grep -A2 '^name = "fastedge"$' Cargo.lock | grep -q '^source = "registry'; then
+                  echo "::error::$dir: fastedge still resolves from crates.io; update its fastedge version requirement"
+                  exit 1
+                fi
+                cargo build --release --locked --target "$target" --config "$patch" || exit 1
+              else
+                cargo build --release --locked --target "$target" || exit 1
+              fi
+            ) || status=1
             echo "::endgroup::"
+          }
+          status=0
+          for dir in examples/cdn/*/ examples/http/basic/*/; do
+            [ -f "$dir/Cargo.toml" ] && build "$dir" wasm32-wasip1
           done
-
-      - name: Build http/basic examples (wasm32-wasip1)
-        run: |
-          for dir in examples/http/basic/*/; do
-            [ -f "$dir/Cargo.toml" ] || continue
-            echo "::group::$dir"
-            (cd "$dir" && cargo build --release --locked --target wasm32-wasip1)
-            echo "::endgroup::"
-          done
-
-      - name: Build http/wasi examples (wasm32-wasip2)
-        run: |
           for dir in examples/http/wasi/*/; do
-            [ -f "$dir/Cargo.toml" ] || continue
-            echo "::group::$dir"
-            (cd "$dir" && cargo build --release --locked --target wasm32-wasip2)
-            echo "::endgroup::"
+            [ -f "$dir/Cargo.toml" ] && build "$dir" wasm32-wasip2
           done
+          exit $status
