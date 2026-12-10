@@ -28,7 +28,11 @@ async fn main(request: Request<Body>) -> anyhow::Result<Response<Body>> {
         .query()
         .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("id=")))
         .map(str::parse::<i64>)
-        .transpose()?;
+        .transpose();
+    // Bad input is the client's error: answer 400 before touching the database.
+    let Ok(id) = id else {
+        return json(400, &serde_json::json!({ "error": "invalid id" }));
+    };
 
     // "main" is the binding name; the host resolves it to the app's database.
     let db = match Database::open("main") {

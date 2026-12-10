@@ -4,6 +4,23 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — db_sql_postgres: 400 on invalid id; `json` feature docs
+
+### Overview
+These changes address the Copilot review on #96: invalid user input in the SQL example is now a client error, and the feature table in `SDK_API.md` covers the typed SQL rows enabled by `json`.
+
+### Decisions
+- `?id=abc` (or an out-of-range integer) answers 400 before the database is opened, instead of leaving the handler through `?` as a 500.
+- The HOST_SERVICES scope rules exempt `db::sql` from "no feature flags / no Cargo.toml changes", so regeneration no longer gets contradictory instructions (the beta pin and `json`).
+- SDK_API.md may only say HOST_SERVICES.md covers what it actually covers: key-value, secrets, dictionary, utilities and the SQL database. There is no cache section.
+
+### Changes
+- `examples/http/wasi/db_sql_postgres/`: 400 `{"error":"invalid id"}`; README usage and error table.
+- `.generation-config.md`: `json` feature rule, HOST_SERVICES exceptions, HOST_SERVICES coverage list. `generate-docs.sh`: `src/db.rs` added to the SDK_API.md sources.
+- `docs/SDK_API.md` regenerated.
+
+---
+
 ## [2026-12-10] — db: ship `db::sql` only (beta), document SQL in HOST_SERVICES
 
 ### Overview

@@ -23,12 +23,14 @@ Schema changes (migrations) are run from your machine or CI with your usual tool
 GET /       → 200 [{"id":1,"email":"ann@example.com","nickname":null,"created":"…+00","meta":{"plan":"pro"}}, …]
 GET /?id=2  → 200 {"id":2,"email":"bob@example.com","nickname":"bobby","created":"…+00","meta":{"plan":"free"}}
 GET /?id=9  → 404 {"error":"not found"}
+GET /?id=x  → 400 {"error":"invalid id"}
 ```
 
 ## Error responses
 
 | Condition | Status | Body |
 |---|---|---|
+| `id` is not an integer | 400 | `{"error":"invalid id"}` |
 | No database bound to `main` | 500 | `{"error":"no such database"}` |
 | Schema not applied | 500 | `{"error":"relation \"example_users\" does not exist","code":"42P01"}` |
 | Row doesn't match `User` | 500 | `{"error":"row decode: …"}` |
