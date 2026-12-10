@@ -9,7 +9,7 @@ FastEdge edge function that accepts a file upload, signs an S3 PUT request on th
 ## What it does
 
 1. Accepts `POST` or `PUT` only — returns 405 for other methods
-2. Requires `?name=<filename>` query parameter and a non-empty body — returns 400 otherwise. The name must be 1–255 ASCII letters, digits, `.`, `-` or `_`, not starting with `.`
+2. Requires `?name=<filename>` query parameter and a non-empty body — returns 400 otherwise. The name may contain `/` for sub-paths (e.g. `photos/cat.jpg`), but must not be empty, start with `/`, contain `\` or control characters, or have a `.` or `..` path segment, so it cannot leave the configured bucket
 3. Enforces `MAX_FILE_SIZE` if set — returns 413 if exceeded, and 500 if the value is not a number
 4. Calls `prepare_s3()` to build a 1-hour presigned `PUT` URL using `rusty_s3`
 5. Forwards the file body to S3 via `fastedge::send_request`

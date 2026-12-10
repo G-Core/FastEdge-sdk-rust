@@ -8,9 +8,6 @@ use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 use std::{collections::HashMap, env};
 use url::Url;
 
-/// Longest object name accepted from the caller.
-const MAX_NAME_LEN: usize = 255;
-
 #[fastedge::http]
 fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
     match req.method() {
@@ -160,14 +157,14 @@ fn prepare_s3(fname: &str) -> anyhow::Result<(Url, String)> {
     Ok((signed_url, host))
 }
 
-/// Accepts a flat object name of ASCII letters, digits, `.`, `-` and `_`.
-/// Slashes, percent-escapes and leading dots are rejected, so a caller cannot
-/// pick a key outside the flat namespace this example writes to.
+/// Reject object names that would escape the configured bucket. rusty-s3
+/// resolves `.` and `..` path segments in the object URL, so `../other/key`
+/// would otherwise target a different bucket. `%` is percent-encoded by
+/// rusty-s3, so `%2e%2e` stays a literal key inside the bucket.
 fn is_valid_name(name: &str) -> bool {
     !name.is_empty()
-        && name.len() <= MAX_NAME_LEN
-        && !name.starts_with('.')
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+        && !name.starts_with('/')
+        && !name.contains('\\')
+        && !name.chars().any(char::is_control)
+        && !name.split('/').any(|seg| seg == "." || seg == "..")
 }
