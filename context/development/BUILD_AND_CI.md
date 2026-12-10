@@ -82,10 +82,24 @@ Triggered on push to `main` or manual `workflow_dispatch`. Two jobs:
 - Determines version bump (major/minor/patch)
 - Creates a version bump PR
 
+Manual inputs: `bump` (`patch` / `minor` / `major` / `prerelease` / `release`) and `pre_id` (e.g. `beta`, `rc`):
+
+| Current | bump | pre_id | New |
+|---------|------|--------|-----|
+| `0.4.5` | `minor` | | `0.5.0` |
+| `0.4.5` | `minor` | `beta` | `0.5.0-beta.1` |
+| `0.5.0-beta.1` | `prerelease` | | `0.5.0-beta.2` |
+| `0.5.0-beta.2` | `prerelease` | `rc` | `0.5.0-rc.1` |
+| `0.5.0-rc.1` | `release` | | `0.5.0` |
+
+The `fastedge-derive` requirement in `Cargo.toml` and the `fastedge` requirement in every example's
+`Cargo.toml` follow the new version: `"X.Y"` for a stable release, `"=X.Y.Z-label.N"` for a pre-release,
+because Cargo selects a pre-release only when the requirement names it.
+
 ### 2. Publish
 
 - Tags release as `v{version}`
-- Creates GitHub release
+- Creates GitHub release (marked pre-release, and not latest, for `X.Y.Z-label.N`)
 - Publishes `fastedge-derive` to crates.io first (dependency)
 - Publishes `fastedge` to crates.io second
 
@@ -96,6 +110,16 @@ Version management uses `release-plz` (config in `release-plz.toml`).
 ## FOSSA Compliance (`.github/workflows/fossa.yml`)
 
 License compliance checking via FOSSA. Runs on push to ensure all dependencies meet licensing requirements.
+
+---
+
+## Dependency Updates (`.github/dependabot.yml`)
+
+Dependabot opens weekly grouped update PRs for three scopes: the root SDK workspace, every example crate (`examples/cdn/*`, `examples/http/basic/*`, `examples/http/wasi/*` — each is its own workspace root with its own `Cargo.lock`), and the GitHub Actions used by the workflows.
+
+Known RustSec warnings with no upstream fix (informational, not vulnerabilities):
+- `instant` (unmaintained) — via `wstd 0.6` → `futures-lite 1` → `fastrand 1`, in the wasi examples
+- `paste` (unmaintained) — via `ravif` → `rav1e`, in `examples/cdn/convert_image`
 
 ---
 

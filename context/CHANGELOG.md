@@ -4,6 +4,38 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — CI: remove the repo FOSSA workflow
+
+### Overview
+`.github/workflows/fossa.yml` is removed: FOSSA coverage for this public repo comes from the organization's weekly FOSSA scan.
+
+### Decisions
+- The org FOSSA workflow (`required_workflows`, via ruleset) cannot run here: GitHub does not run workflows from a private repo on a public repo, and a public repo can only call public reusable workflows. So no in-repo replacement is possible either.
+- The security team confirmed that the weekly scan covers `FastEdge-sdk-rust`, so the repo's CI doesn't need FOSSA.
+- The removed workflow also installed the FOSSA CLI with an unpinned `curl … install-latest.sh | bash` from `master`.
+
+### Changes
+- `.github/workflows/fossa.yml` deleted.
+
+---
+
+## [2026-12-10] — Release workflow: pre-releases (`0.5.0-beta.1`)
+
+### Overview
+`release.yml` can cut pre-releases: new `bump` choices `prerelease` / `release` and a `pre_id` input.
+
+### Decisions
+- Version forms are `X.Y.Z` and `X.Y.Z-<label>.<n>` only (label: lowercase letters). `patch`/`minor`/`major` with `pre_id` start `<label>.1`; `prerelease` increments `n` or switches label; `release` drops the suffix.
+- Cargo selects a pre-release only when the requirement names it, so for pre-releases the `fastedge-derive` requirement and every example's `fastedge` requirement are pinned exactly (`=X.Y.Z-label.N`); stable releases keep `"X.Y"`. Without the example rewrite, a minor bump (0.4 → 0.5) would also leave the examples on the old series.
+- Example lockfiles are not updated by the release PR: the version is not on crates.io yet, and Build Examples (with the repo-SDK patch) re-resolves `fastedge` itself.
+- GitHub release is marked `prerelease` and not `latest` for pre-release versions.
+
+### Changes
+- `.github/workflows/release.yml`: inputs, version computation, requirement rewrites, `git add -u examples`, publish version parsing, release flags.
+- `context/development/BUILD_AND_CI.md`: bump table.
+
+---
+
 ## [2026-12-10] — proxy-wasm 0.2.6, Build Examples back on stable Rust
 
 ### Overview
@@ -18,6 +50,26 @@ CDN examples move to proxy-wasm 0.2.6, which links on Rust 1.100+, so Build Exam
 - `.github/workflows/build-examples.yaml` — `dtolnay/rust-toolchain@stable` again
 - 23 CDN example `Cargo.toml` (`proxy-wasm = "0.2.6"`) and `Cargo.lock` (0.2.5 → 0.2.6, adds `version_check`)
 - `fastedge-plugin-source/.generation-config.md`, `docs/CDN_APPS.md` — `proxy-wasm = "0.2.6"` and why
+
+---
+
+## [2026-12-10] — Dependency security updates and Dependabot (FAST-43)
+
+### Overview
+Removed every RustSec vulnerability and yanked crate from the root and example lockfiles, and added Dependabot to keep them current.
+
+### Decisions
+- `rusty-s3` 0.5 → 0.12 in `s3upload` and `watermark`: 0.5 pulls `quick-xml` 0.30 (RUSTSEC-2026-0194/0195) and no 0.5.x release fixes it; 0.12 drops `quick-xml`. The examples' API calls are unchanged and a presigned URL at a fixed time is byte-identical between 0.5 and 0.12. The default `rustcrypto` backend is pure Rust and builds for `wasm32-wasip1`.
+- Lockfile-only updates for the rest (no `Cargo.toml` changes): `url` 2.5.9 (RUSTSEC-2026-0592), `serde_json` 1.0.157 (RUSTSEC-2026-0649/0650/0659), yanked `serde`/`serde_core`/`serde_derive` 1.0.229 → 1.0.230 and `pin-project-lite` 0.2.17 → 0.2.19.
+- `exr` 1.74.3 drops `pulp` and with it `paste` in `watermark`; `convert_image` still gets `paste` through `rav1e` (no fix upstream).
+- Yanked `num-modular` 0.6.6 in `custom_error_pages` pinned back to 0.6.5 (what a fresh resolve picks; `num-order` requires `^0.6`).
+- `instant` stays: `wstd` 0.6.8 (latest) still depends on `futures-lite` 1.
+
+### Changes
+- Root `Cargo.lock` and 36 example `Cargo.lock` files
+- `examples/http/basic/{s3upload,watermark}/Cargo.toml` — `rusty-s3 = "0.12"`
+- `.github/dependabot.yml` — weekly grouped updates for the SDK, examples and GitHub Actions
+- `context/development/BUILD_AND_CI.md` — Dependabot section and known informational warnings
 
 ---
 
