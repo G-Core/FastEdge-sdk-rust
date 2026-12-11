@@ -114,8 +114,9 @@ pub mod sql {
         /// JSON number, `numeric` and text-format types (timestamps, uuid, ...) are strings,
         /// `bytea` is a byte array, `NULL` is `None`.
         ///
-        /// Fails with [`QueryAsError::Decode`] if two columns share a name (alias one of them)
-        /// or a row's length differs from the column count.
+        /// Fails with [`QueryAsError::Decode`] if two columns share a name (alias one of them),
+        /// a row's length differs from the column count, or a `json`/`jsonb` value does not
+        /// parse (e.g. a number such as `1e400` outside the `f64` range).
         pub fn rows_as<T: DeserializeOwned>(result: QueryResult) -> Result<Vec<T>, QueryAsError> {
             let mut names = std::collections::HashSet::with_capacity(result.columns.len());
             if let Some(c) = result
@@ -139,20 +140,20 @@ pub mod sql {
                             result.columns.len()
                         )));
                     }
-                    let obj: Map<String, Json> = result
+                    let obj = result
                         .columns
                         .iter()
                         .zip(row)
-                        .map(|(c, v)| (c.name.clone(), to_json(v)))
-                        .collect();
+                        .map(|(c, v)| Ok((c.name.clone(), to_json(&c.name, v)?)))
+                        .collect::<Result<Map<String, Json>, QueryAsError>>()?;
                     serde_json::from_value(Json::Object(obj))
                         .map_err(|e| QueryAsError::Decode(e.to_string()))
                 })
                 .collect()
         }
 
-        fn to_json(v: Value) -> Json {
-            match v {
+        fn to_json(column: &str, v: Value) -> Result<Json, QueryAsError> {
+            Ok(match v {
                 Value::Null => Json::Null,
                 Value::Boolean(b) => b.into(),
                 Value::Int32(i) => i.into(),
@@ -161,10 +162,14 @@ pub mod sql {
                 // strings so an `f64` field fails to decode instead of reading NULL.
                 Value::Float64(f) if !f.is_finite() => Json::String(f.to_string()),
                 Value::Float64(f) => f.into(),
-                Value::Json(s) => serde_json::from_str(&s).unwrap_or(Json::String(s)),
+                // Never fall back to a string: that would let a `String` field decode a JSON
+                // value of another type.
+                Value::Json(s) => serde_json::from_str(&s).map_err(|e| {
+                    QueryAsError::Decode(format!("column `{column}`: invalid json value: {e}"))
+                })?,
                 Value::Numeric(s) | Value::Text(s) => s.into(),
                 Value::Bytes(b) => b.into(),
-            }
+            })
         }
 
         #[cfg(test)]
@@ -233,6 +238,22 @@ pub mod sql {
                     vec![vec![Value::Int64(1), Value::Null, Value::Int64(3)]],
                 );
                 assert!(matches!(rows_as::<Json>(r), Err(QueryAsError::Decode(_))));
+            }
+
+            #[test]
+            fn decodes_json_column() {
+                let r = result(&["meta"], vec![vec![Value::Json(r#"{"a":[1,2]}"#.into())]]);
+                let rows: Vec<Json> = rows_as(r).unwrap();
+                assert_eq!(rows, [json!({"meta": {"a": [1, 2]}})]);
+            }
+
+            #[test]
+            fn rejects_out_of_range_json_number() {
+                let r = result(&["meta"], vec![vec![Value::Json("1e400".into())]]);
+                let err = rows_as::<Json>(r).unwrap_err();
+                assert!(
+                    matches!(err, QueryAsError::Decode(m) if m.contains("column `meta`: invalid json"))
+                );
             }
         }
     }

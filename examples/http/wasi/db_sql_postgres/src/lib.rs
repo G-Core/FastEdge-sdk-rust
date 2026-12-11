@@ -23,11 +23,10 @@ const SELECT_USERS: &str = "select id, email, nickname, created, meta from examp
 
 #[wstd::http_server]
 async fn main(request: Request<Body>) -> anyhow::Result<Response<Body>> {
-    let id = request
-        .uri()
-        .query()
-        .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("id=")))
-        .map(str::parse::<i64>)
+    // Decode the query string so `?id=2`, `?id=%32` and `?%69d=2` all mean the same.
+    let id = form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes())
+        .find(|(k, _)| k == "id")
+        .map(|(_, v)| v.parse::<i64>())
         .transpose();
     // Bad input is the client's error: answer 400 before touching the database.
     let Ok(id) = id else {
@@ -40,7 +39,10 @@ async fn main(request: Request<Body>) -> anyhow::Result<Response<Body>> {
         Err(Error::NoSuchDatabase) => {
             return json(500, &serde_json::json!({ "error": "no such database" }))
         }
-        Err(e) => return json(500, &serde_json::json!({ "error": format!("{e:?}") })),
+        Err(e) => {
+            println!("db open failed: {e:?}");
+            return internal_error(None);
+        }
     };
 
     let users = match id {
@@ -54,12 +56,26 @@ async fn main(request: Request<Body>) -> anyhow::Result<Response<Body>> {
             None => json(404, &serde_json::json!({ "error": "not found" })),
         },
         (None, Ok(users)) => json(200, &users),
-        // e.g. 42P01 (undefined_table): schema.sql not applied yet
+        // Database messages and decode errors can name tables, columns and values: log them
+        // (stdout is captured) and answer with a generic body. The SQLSTATE `code` is safe to
+        // return, e.g. 42P01 (undefined_table) when schema.sql has not been applied yet.
         (_, Err(QueryAsError::Db(Error::Query(e)))) => {
-            json(500, &serde_json::json!({ "error": e.message, "code": e.code }))
+            println!("query failed: {:?} {}", e.code, e.message);
+            internal_error(e.code.as_deref())
         }
-        (_, Err(e)) => json(500, &serde_json::json!({ "error": e.to_string() })),
+        (_, Err(e)) => {
+            println!("query failed: {e}");
+            internal_error(None)
+        }
     }
+}
+
+fn internal_error(code: Option<&str>) -> anyhow::Result<Response<Body>> {
+    let body = match code {
+        Some(code) => serde_json::json!({ "error": "database error", "code": code }),
+        None => serde_json::json!({ "error": "database error" }),
+    };
+    json(500, &body)
 }
 
 fn json(status: u16, body: &impl Serialize) -> anyhow::Result<Response<Body>> {

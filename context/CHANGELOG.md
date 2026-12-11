@@ -4,6 +4,26 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-11] — db::sql: strict json decode, redacted example errors, path-example locks on release
+
+### Overview
+These changes address the second Copilot review on #96: decoding stays type-correct, the example no longer echoes database errors to callers, and releases keep standalone examples buildable.
+
+### Decisions
+- `rows_as` used to turn a `json`/`jsonb` value serde_json can't parse (e.g. `1e400`, outside the `f64` range) into a string, which let a `String` field decode a number. It now fails with `QueryAsError::Decode` and names the column.
+- The example returns `{"error":"database error"}` with only the SQLSTATE `code`, because messages and decode errors can contain table names, column names and values. Details go to stdout.
+- The example parses the query with `form_urlencoded`, so `?id=%32` and `?%69d=2` mean `id=2`.
+- Examples with a path dependency on the SDK record its version in their own lockfile. `release.yml` now runs `cargo update -p fastedge -p fastedge-derive` for each one, otherwise `build-examples` (`--locked`) fails after any bump. I checked this with a simulated bump to `0.5.0-beta.1`.
+- The batch example in HOST_SERVICES must not be a money transfer: a statement that matches zero rows still commits.
+
+### Changes
+- `src/db.rs`: `to_json` returns `Result`; new tests for a json column and an out-of-range number.
+- `examples/http/wasi/db_sql_postgres/`: `form_urlencoded`, generic 500s, README error table.
+- `.github/workflows/release.yml`: refreshes the path-example lockfiles.
+- `.generation-config.md`: batch-example rule and json decode rule; `docs/HOST_SERVICES.md` regenerated.
+
+---
+
 ## [2026-12-10] — db_sql_postgres: 400 on invalid id; `json` feature docs
 
 ### Overview

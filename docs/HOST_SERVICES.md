@@ -565,6 +565,8 @@ pub fn batch(&self, statements: &[Statement]) -> Result<Vec<QueryResult>, Error>
 
 Runs several statements in one transaction: either all commit or none do. Returns one `QueryResult` per statement, in order. If a statement fails, nothing is committed and its error is returned.
 
+A statement that matches zero rows still succeeds, so a `batch` commits even when one `update` changed nothing. The batch is atomic but does not check `row_count`; inspect the returned results if the app needs that guarantee.
+
 After `Error::Timeout`, or `Error::Connection` once the batch was sent, the transaction may or may not have committed.
 
 #### Statement
@@ -583,15 +585,15 @@ use wstd::http::{Request, Response};
 async fn main(_request: Request<Body>) -> anyhow::Result<Response<Body>> {
     let db = Database::open("main")?;
 
-    // Transfer 10 between two accounts: both updates commit, or neither does.
+    // Two independent writes in one transaction: both commit, or neither does.
     let results = db.batch(&[
         Statement {
-            sql: "update accounts set balance = balance - $1 where id = $2".to_string(),
-            params: params![10i64, 1i64].to_vec(),
+            sql: "insert into audit_log (action, actor) values ($1, $2)".to_string(),
+            params: params!["page_view", "anonymous"].to_vec(),
         },
         Statement {
-            sql: "update accounts set balance = balance + $1 where id = $2".to_string(),
-            params: params![10i64, 2i64].to_vec(),
+            sql: "update counters set value = value + 1 where name = $1".to_string(),
+            params: params!["page_views"].to_vec(),
         },
     ])?;
 
@@ -649,6 +651,7 @@ Decoding fails with `QueryAsError::Decode` when:
 - A row does not match the target type (missing column, wrong type).
 - Two result columns share a name. Alias one of them in the query.
 - A row's length differs from the column count.
+- A `json` / `jsonb` value does not parse as JSON, for example a number outside the `f64` range such as `1e400`.
 
 #### QueryAsError
 

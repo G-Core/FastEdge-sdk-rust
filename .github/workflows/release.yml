@@ -124,6 +124,11 @@ jobs:
             -e "s/^fastedge = \"[^\"]+\"/fastedge = \"$REQ\"/" \
             -e "s/^(fastedge = \{ *version = )\"[^\"]+\"/\1\"$REQ\"/"
           cargo update --workspace
+          # Standalone examples that use the SDK by path record its version in their own
+          # lockfiles: refresh those too, or their `cargo build --locked` fails after the bump.
+          git ls-files 'examples/*/Cargo.toml' | xargs grep -lE '^fastedge = \{[^}]*path = ' | while read -r m; do
+            cargo update --manifest-path "$m" -p fastedge -p fastedge-derive
+          done
           echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "New version: v$NEW_VERSION (requirement \"$REQ\")"
 

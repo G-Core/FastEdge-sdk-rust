@@ -23,6 +23,7 @@ Schema changes (migrations) are run from your machine or CI with your usual tool
 GET /       → 200 [{"id":1,"email":"ann@example.com","nickname":null,"created":"…+00","meta":{"plan":"pro"}}, …]
 GET /?id=2  → 200 {"id":2,"email":"bob@example.com","nickname":"bobby","created":"…+00","meta":{"plan":"free"}}
 GET /?id=9  → 404 {"error":"not found"}
+GET /?id=%32 → 200 (same as ?id=2)
 GET /?id=x  → 400 {"error":"invalid id"}
 ```
 
@@ -32,8 +33,11 @@ GET /?id=x  → 400 {"error":"invalid id"}
 |---|---|---|
 | `id` is not an integer | 400 | `{"error":"invalid id"}` |
 | No database bound to `main` | 500 | `{"error":"no such database"}` |
-| Schema not applied | 500 | `{"error":"relation \"example_users\" does not exist","code":"42P01"}` |
-| Row doesn't match `User` | 500 | `{"error":"row decode: …"}` |
+| Schema not applied | 500 | `{"error":"database error","code":"42P01"}` |
+| Other database error, or a row doesn't match `User` | 500 | `{"error":"database error"}` |
+
+Database messages and decode errors can contain table names, column names and values, so the app
+returns only the SQLSTATE `code` and prints the details to stdout (the platform captures it).
 
 ## Build
 
