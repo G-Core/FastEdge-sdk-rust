@@ -8,14 +8,14 @@ CDN apps run as proxy-wasm filters inside Gcore's CDN proxy layer (Envoy-based).
 
 Key differences from HTTP apps:
 
-| Aspect                | HTTP Apps                                                           | CDN Apps (Proxy-Wasm)                                    |
-| --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------- |
-| Build target          | `wasm32-wasip1` (basic) / `wasm32-wasip2` (wstd)                   | `wasm32-wasip1`                                          |
-| Entry point           | `#[wstd::http_server]` (recommended) / `#[fastedge::http]`         | `proxy_wasm::main!` + trait impls                        |
-| Request model         | Receives requests directly                                          | Intercepts CDN traffic                                   |
-| Response model        | Returns response from handler                                       | Modifies pass-through or short-circuits                  |
-| Host services feature | None required                                                       | `features = ["proxywasm"]`                               |
-| Crate framework       | `fastedge`                                                          | `proxy-wasm` + optional `fastedge`                       |
+| Aspect                | HTTP Apps                                                  | CDN Apps (Proxy-Wasm)                   |
+| --------------------- | ---------------------------------------------------------- | --------------------------------------- |
+| Build target          | `wasm32-wasip1` (basic) / `wasm32-wasip2` (wstd)           | `wasm32-wasip1`                         |
+| Entry point           | `#[wstd::http_server]` (recommended) / `#[fastedge::http]` | `proxy_wasm::main!` + trait impls       |
+| Request model         | Receives requests directly                                 | Intercepts CDN traffic                  |
+| Response model        | Returns response from handler                              | Modifies pass-through or short-circuits |
+| Host services feature | None required                                              | `features = ["proxywasm"]`              |
+| Crate framework       | `fastedge`                                                 | `proxy-wasm` + optional `fastedge`      |
 
 CDN apps can inspect and modify requests before they reach origin, and inspect and modify responses before they reach clients. Typical use cases include authentication enforcement, header manipulation, geoblocking, URL rewriting, traffic filtering, and custom caching logic.
 
@@ -127,7 +127,7 @@ CDN apps and basic HTTP apps share the same build target: `wasm32-wasip1`. Only 
 
 ## Proxy-Wasm Lifecycle
 
-The proxy-wasm lifecycle is the core concept for CDN app development. Every CDN app implements the same three-layer structure: an entry point, a root context, and one or more HTTP contexts.
+The proxy-wasm lifecycle is the core concept for CDN app development. Every CDN app implements the same three-layer structure: an entry point, a root context, and one or more HTTP contexts. For the full `proxy-wasm` API, see the [proxy-wasm crate documentation](https://docs.rs/proxy-wasm).
 
 ### Entry Point
 
@@ -203,7 +203,7 @@ Both `Context` and `HttpContext` must be implemented. The `Context` impl can be 
 ### Lifecycle Callbacks
 
 | Callback                                                         | Phase            | Description                                         |
-| ----------------------------------------------------------------- | ---------------- | ---------------------------------------------------- |
+| ---------------------------------------------------------------- | ---------------- | --------------------------------------------------- |
 | `on_http_request_headers(num_headers, end_of_stream) -> Action`  | Request headers  | Inspect or modify request headers before forwarding |
 | `on_http_request_body(body_size, end_of_stream) -> Action`       | Request body     | Inspect or modify request body before forwarding    |
 | `on_http_response_headers(num_headers, end_of_stream) -> Action` | Response headers | Inspect or modify response headers from origin      |
@@ -216,7 +216,7 @@ All callbacks have default no-op implementations. Override only the phases your 
 Every lifecycle callback returns an `Action` that controls what happens next.
 
 | Action                           | Meaning                                                                    |
-| --------------------------------- | ---------------------------------------------------------------------------- |
+| -------------------------------- | -------------------------------------------------------------------------- |
 | `Action::Continue`               | Pass the request or response through to the next stage                     |
 | `Action::Pause`                  | Stop processing; used after `send_http_response` to short-circuit origin   |
 | `Action::StopIterationAndBuffer` | Buffer the current body chunk; continue accumulating until `end_of_stream` |
@@ -365,27 +365,27 @@ CDN apps access request metadata through `self.get_property(vec![...])`. The ret
 **Path format:** Always pass the property identifier as a single dotted string in a one-element vec — e.g., `vec!["request.path"]`, `vec!["response.status"]`, `vec!["request.geo.long"]`. Do **not** split on dots (e.g., `vec!["response", "status"]` is incorrect).
 
 | Property               | Encoding              | Description                                                                        |
-| ----------------------- | ---------------------- | ------------------------------------------------------------------------------------ |
+| ---------------------- | --------------------- | ---------------------------------------------------------------------------------- |
 | `request.path`         | UTF-8 string          | URL path                                                                           |
 | `request.query`        | UTF-8 string          | Query string                                                                       |
-| `request.url`          | UTF-8 string          | Full request URL                                                                    |
+| `request.url`          | UTF-8 string          | Full request URL                                                                   |
 | `request.host`         | UTF-8 string          | Domain (may have `shield_` prefix on edge shield nodes)                            |
-| `request.scheme`       | UTF-8 string          | HTTP scheme (from X-Forwarded-Proto)                                                |
-| `request.extension`    | UTF-8 string          | File extension                                                                      |
-| `request.x_real_ip`    | UTF-8 string          | Client IP address                                                                   |
-| `request.country`      | UTF-8 string          | 2-letter ISO country code (geo-IP)                                                  |
-| `request.country.name` | UTF-8 string          | Full country name                                                                   |
-| `request.city`         | UTF-8 string          | City name                                                                           |
-| `request.region`       | UTF-8 string          | Region/state                                                                        |
-| `request.continent`    | UTF-8 string          | Continent                                                                           |
-| `request.asn`          | UTF-8 string          | Autonomous System Number                                                            |
-| `request.geo.lat`      | UTF-8 string          | Latitude                                                                            |
-| `request.geo.long`     | UTF-8 string          | Longitude                                                                           |
+| `request.scheme`       | UTF-8 string          | HTTP scheme (from X-Forwarded-Proto)                                               |
+| `request.extension`    | UTF-8 string          | File extension                                                                     |
+| `request.x_real_ip`    | UTF-8 string          | Client IP address                                                                  |
+| `request.country`      | UTF-8 string          | 2-letter ISO country code (geo-IP)                                                 |
+| `request.country.name` | UTF-8 string          | Full country name                                                                  |
+| `request.city`         | UTF-8 string          | City name                                                                          |
+| `request.region`       | UTF-8 string          | Region/state                                                                       |
+| `request.continent`    | UTF-8 string          | Continent                                                                          |
+| `request.asn`          | UTF-8 string          | Autonomous System Number                                                           |
+| `request.geo.lat`      | UTF-8 string          | Latitude                                                                           |
+| `request.geo.long`     | UTF-8 string          | Longitude                                                                          |
 | `response.status`      | 2-byte big-endian u16 | Response status code (**binary, NOT a string** — decode with `u16::from_be_bytes`) |
 
-Most properties are UTF-8 strings decoded with `std::str::from_utf8()`. The `response.status` property is binary-encoded and must be decoded as a big-endian `u16`. Do not use `String::from_utf8` for this property.
+Most properties are UTF-8 strings decoded with `std::str::from_utf8()`. The `response.status` property is binary-encoded and must be decoded as a big-endian `u16` after checking `bytes.len() == 2`. Do not use `String::from_utf8` for this property.
 
-Geo-IP properties (`request.country`, `request.country.name`, `request.city`, `request.region`, `request.continent`, `request.geo.lat`, `request.geo.long`) are derived from the client IP address.
+Geo-IP properties (`request.country`, `request.country.name`, `request.city`, `request.region`, `request.continent`, `request.geo.lat`, `request.geo.long`) are lazily computed from the client IP address.
 
 ```rust,no_run
 # use proxy_wasm::traits::*;
@@ -442,7 +442,7 @@ pub struct Store { /* ... */ }
 ```
 
 | Method                                                  | Return Type                          | Description                                            |
-| --------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------- |
+| ------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------ |
 | `Store::new()`                                          | `Result<Self, Error>`                | Open the default store                                 |
 | `Store::open(name: &str)`                               | `Result<Self, Error>`                | Open a named store                                     |
 | `Store::get(key: &str)`                                 | `Result<Option<Vec<u8>>, Error>`     | Get the value for a key; `None` if key does not exist  |
@@ -450,6 +450,8 @@ pub struct Store { /* ... */ }
 | `Store::zrange_by_score(key: &str, min: f64, max: f64)` | `Result<Vec<(Vec<u8>, f64)>, Error>` | Get sorted-set members with scores between min and max |
 | `Store::zscan(key: &str, pattern: &str)`                | `Result<Vec<(Vec<u8>, f64)>, Error>` | Scan sorted-set members matching a pattern             |
 | `Store::bf_exists(key: &str, item: &str)`               | `Result<bool, Error>`                | Test whether an item is in a Bloom filter              |
+
+`zrange_by_score` and `zscan` return an empty `Vec` if the key does not exist. Sorted-set members may be empty — an empty member keeps its score. A host reply that is not a valid list of members and scores is returned as `Error::Other`; no placeholder entry is produced.
 
 #### `Error`
 
@@ -462,7 +464,7 @@ pub enum Error {
 ```
 
 | Variant         | Description                                                 |
-| ----------------- | -------------------------------------------------------------- |
+| --------------- | ----------------------------------------------------------- |
 | `NoSuchStore`   | The store label is not recognized by the host               |
 | `AccessDenied`  | The application does not have access to the specified store |
 | `Other(String)` | An implementation-specific error (e.g., I/O failure)        |
@@ -530,18 +532,18 @@ pub fn purge() -> Result<u64, Error>
 pub fn purge_prefix(prefix: &str) -> Result<u64, Error>
 ```
 
-| Function                                            | Return Type                       | Description                                                                  |
-| ------------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------- |
+| Function                                            | Return Type                      | Description                                                                 |
+| --------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------- |
 | `get(key: &str)`                                    | `Result<Option<Vec<u8>>, Error>` | Get the value for a key; `None` if the key does not exist                   |
-| `set(key: &str, value: &[u8], ttl_ms: Option<u64>)`  | `Result<(), Error>`               | Set a value with an optional expiry; `None` means no expiry                 |
-| `delete(key: &str)`                                 | `Result<(), Error>`               | Delete a key; a no-op if the key does not exist                             |
-| `exists(key: &str)`                                 | `Result<bool, Error>`             | Test whether a key exists                                                   |
-| `incr(key: &str, delta: i64)`                       | `Result<i64, Error>`              | Atomically increment (or decrement) an integer value; returns the new value |
-| `expire(key: &str, ttl_ms: u64)`                    | `Result<bool, Error>`             | Set or update a key's expiry; `false` if the key does not exist             |
-| `purge()`                                           | `Result<u64, Error>`              | Delete all cache entries owned by the calling application                   |
-| `purge_prefix(prefix: &str)`                        | `Result<u64, Error>`              | Delete all cache entries whose key begins with `prefix`                     |
+| `set(key: &str, value: &[u8], ttl_ms: Option<u64>)` | `Result<(), Error>`              | Set a value with an optional expiry; `None` means no expiry                 |
+| `delete(key: &str)`                                 | `Result<(), Error>`              | Delete a key; a no-op if the key does not exist                             |
+| `exists(key: &str)`                                 | `Result<bool, Error>`            | Test whether a key exists                                                   |
+| `incr(key: &str, delta: i64)`                       | `Result<i64, Error>`             | Atomically increment (or decrement) an integer value; returns the new value |
+| `expire(key: &str, ttl_ms: u64)`                    | `Result<bool, Error>`            | Set or update a key's expiry; `false` if the key does not exist             |
+| `purge()`                                           | `Result<u64, Error>`             | Delete all cache entries owned by the calling application                   |
+| `purge_prefix(prefix: &str)`                        | `Result<u64, Error>`             | Delete all cache entries whose key begins with `prefix`                     |
 
-`purge()` and `purge_prefix()` both return the number of keys that were deleted.
+`incr` initializes a missing key to `0` before incrementing, and returns an error if the stored value is not an integer. `purge()` and `purge_prefix()` both return the number of keys that were deleted.
 
 #### `Error`
 
@@ -554,7 +556,7 @@ pub enum Error {
 ```
 
 | Variant         | Description                                                 |
-| ----------------- | -------------------------------------------------------------- |
+| --------------- | ----------------------------------------------------------- |
 | `AccessDenied`  | The application does not have access to the specified cache |
 | `InternalError` | An unexpected internal error occurred                       |
 | `Other(String)` | An implementation-specific error (e.g., I/O failure)        |
@@ -610,11 +612,11 @@ pub fn get_effective_at(key: &str, at: u32) -> Result<Option<Vec<u8>>, u32>
 ```
 
 | Function                               | Return Type                    | Description                                        |
-| ----------------------------------------- | --------------------------------- | ------------------------------------------------------ |
+| -------------------------------------- | ------------------------------ | -------------------------------------------------- |
 | `get(key: &str)`                       | `Result<Option<Vec<u8>>, u32>` | Get the current value of a secret                  |
 | `get_effective_at(key: &str, at: u32)` | `Result<Option<Vec<u8>>, u32>` | Get the secret value effective at a Unix timestamp |
 
-**Critical difference from the Component Model version**: The error type is `u32` (a raw host status code), not a typed `Error` enum. Map errors explicitly if you need to distinguish failure causes.
+**Critical difference from the Component Model version**: The error type is `u32` (a raw host status code), not a typed `Error` enum. Map errors explicitly if you need to distinguish failure causes. `Ok(None)` indicates the secret is not configured. An unrecognized host status is returned as `Err(status)`; it does not abort the app.
 
 `get_effective_at` is useful for secret rotation: pass a past Unix timestamp to retrieve the version of a secret that was valid at that point in time.
 
@@ -670,10 +672,16 @@ impl HttpContext for AuthFilter {
 Provides read-only key-value lookups for configuration data. Values are returned as `String`.
 
 ```rust,ignore
-pub fn get(key: &str) -> Option<String>
+pub fn get(key: &str) -> Result<Option<String>, u32>
 ```
 
-Returns `Some(value)` if the key exists and the value is valid UTF-8, `None` otherwise.
+| Result            | Meaning                                                                      |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `Ok(Some(value))` | The key exists and the value is valid UTF-8                                  |
+| `Ok(None)`        | The key does not exist, or the value is not valid UTF-8                      |
+| `Err(status)`     | The host returned any other non-zero status; `status` is the raw host status |
+
+**Critical difference from the Component Model version**: `fastedge::dictionary::get` returns `Option<String>`, while this function wraps the result in `Result<_, u32>`.
 
 #### Example — Reading upstream configuration
 
@@ -701,9 +709,14 @@ impl Context for ConfigFilter {}
 
 impl HttpContext for ConfigFilter {
     fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
-        let timeout_ms = dictionary::get("request_timeout_ms")
-            .and_then(|v| v.parse::<u64>().ok())
-            .unwrap_or(5000);
+        let timeout_ms = match dictionary::get("request_timeout_ms") {
+            Ok(Some(v)) => v.parse::<u64>().unwrap_or(5000),
+            Ok(None) => 5000,
+            Err(status) => {
+                println!("dictionary error: status {}", status);
+                5000
+            }
+        };
 
         self.add_http_request_header("x-timeout-ms", &timeout_ms.to_string());
         Action::Continue
@@ -714,10 +727,10 @@ impl HttpContext for ConfigFilter {
 ### Diagnostics (`fastedge::proxywasm::utils`)
 
 ```rust,ignore
-pub fn set_user_diag(value: &str)
+pub fn set_user_diag(value: &str) -> Result<(), u32>
 ```
 
-Writes a diagnostic message visible in FastEdge platform logs. Panics if the host returns a non-zero status. Use for debugging and operational monitoring; do not log sensitive values.
+Writes a diagnostic message visible in FastEdge platform logs. Returns `Err(status)` with the non-zero host status code on failure; it does not panic. Use for debugging and operational monitoring; do not log sensitive values.
 
 #### Example
 
@@ -745,12 +758,14 @@ impl Context for DiagFilter {}
 
 impl HttpContext for DiagFilter {
     fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
-        utils::set_user_diag("request received");
+        if let Err(status) = utils::set_user_diag("request received") {
+            println!("set_user_diag failed: status {}", status);
+        }
         Action::Continue
     }
 
     fn on_http_response_headers(&mut self, _: usize, _: bool) -> Action {
-        utils::set_user_diag("response forwarded");
+        let _ = utils::set_user_diag("response forwarded");
         Action::Continue
     }
 }
@@ -814,11 +829,13 @@ CDN apps can write log output using `println!` or the `proxy_wasm::hostcalls::lo
 use proxy_wasm::hostcalls;
 use proxy_wasm::types::LogLevel;
 
-// Direct stdout write
-println!("Request received");
+fn log_request() {
+    // Direct stdout write
+    println!("Request received");
 
-// Proxy-wasm log API (routes through the configured log level)
-hostcalls::log(LogLevel::Info, "Request received").ok();
+    // Proxy-wasm log API (routes through the configured log level)
+    hostcalls::log(LogLevel::Info, "Request received").ok();
+}
 ```
 
 The `log` crate macros (`info!`, `warn!`, `error!`, etc.) work when `proxy_wasm::set_log_level()` is configured in the entry point, which routes them through the proxy-wasm log infrastructure.
@@ -827,17 +844,17 @@ The `log` crate macros (`info!`, `warn!`, `error!`, etc.) work when `proxy_wasm:
 
 ## API Comparison: HTTP vs CDN
 
-| Service       | HTTP Apps (Component Model)                                         | CDN Apps (ProxyWasm)                                              |
-| --------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Key-Value     | `fastedge::key_value::Store`                                        | `fastedge::proxywasm::key_value::Store`                           |
-| Cache         | `fastedge::cache`                                                    | `fastedge::proxywasm::cache`                                       |
-| Secrets       | `fastedge::secret::get`                                             | `fastedge::proxywasm::secret::get`                                 |
-| Dictionary    | `fastedge::dictionary::get`                                         | `fastedge::proxywasm::dictionary::get`                              |
-| Diagnostics   | `fastedge::utils::set_user_diag`                                    | `fastedge::proxywasm::utils::set_user_diag`                         |
-| Error types   | Typed `Error` enums                                                  | `u32` status codes (secret) or typed `Error` (key_value, cache)   |
-| Cargo feature | None required                                                       | `features = ["proxywasm"]`                                         |
-| Build target  | `wasm32-wasip1` (basic) / `wasm32-wasip2` (wstd)                    | `wasm32-wasip1`                                                     |
-| Handler       | `#[wstd::http_server]` (recommended) / `#[fastedge::http]` (basic) | `proxy_wasm::main!` + traits                                       |
+| Service       | HTTP Apps (Component Model)                                        | CDN Apps (ProxyWasm)                                                               |
+| ------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Key-Value     | `fastedge::key_value::Store`                                       | `fastedge::proxywasm::key_value::Store`                                            |
+| Cache         | `fastedge::cache`                                                  | `fastedge::proxywasm::cache`                                                       |
+| Secrets       | `fastedge::secret::get`                                            | `fastedge::proxywasm::secret::get`                                                 |
+| Dictionary    | `fastedge::dictionary::get`                                        | `fastedge::proxywasm::dictionary::get`                                             |
+| Diagnostics   | `fastedge::utils::set_user_diag`                                   | `fastedge::proxywasm::utils::set_user_diag`                                        |
+| Error types   | Typed `Error` enums                                                | `u32` status codes (secret, dictionary, utils) or typed `Error` (key_value, cache) |
+| Cargo feature | None required                                                      | `features = ["proxywasm"]`                                                         |
+| Build target  | `wasm32-wasip1` (basic) / `wasm32-wasip2` (wstd)                   | `wasm32-wasip1`                                                                    |
+| Handler       | `#[wstd::http_server]` (recommended) / `#[fastedge::http]` (basic) | `proxy_wasm::main!` + traits                                                       |
 
 ## See Also
 

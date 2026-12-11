@@ -35,3 +35,51 @@ jobs:
 
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features
+
+      # The default build target is wasm32-wasip1 (.cargo/config.toml), which
+      # cannot run tests: unit tests and doctests run on the host target.
+      - name: Unit tests and doctests
+        run: |
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          cargo test --workspace --all-features --target "$host"
+          cargo test --workspace --no-default-features --lib --target "$host"
+
+      # Without `proxywasm` the KV list decoder must not be compiled at all
+      # (RUSTFLAGS=-Dwarnings turns dead code into an error).
+      - name: Check without default features
+        run: |
+          cargo check --no-default-features
+          cargo check --no-default-features --features json
+
+  # rustsec/audit-check above scans only the root Cargo.lock. Every example is
+  # its own workspace with its own Cargo.lock, so scan those too. Unmaintained
+  # and yanked crates are reported as warnings; only vulnerabilities fail.
+  audit-examples:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@v5
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Audit example lockfiles
+        run: |
+          status=0
+          for lock in examples/*/*/Cargo.lock examples/*/*/*/Cargo.lock; do
+            [ -f "$lock" ] || continue
+            ignore=()
+            case "$lock" in
+              # rsa (Marvin attack) comes in with jsonwebtoken's rust_crypto
+              # backend; the example signs and verifies HS256 only and never
+              # performs an RSA operation.
+              examples/cdn/jwt/Cargo.lock) ignore=(--ignore RUSTSEC-2023-0071) ;;
+            esac
+            echo "::group::$lock"
+            cargo audit --file "$lock" "${ignore[@]}" || status=1
+            echo "::endgroup::"
+          done
+          exit $status

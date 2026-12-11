@@ -73,6 +73,48 @@ The beta SDK exposes only `fastedge::db::sql`, documented as running on the host
 
 ---
 
+## [2026-12-10] — CI runs tests, audits examples, builds examples against the repo SDK (FAST-43)
+
+### Overview
+CI now runs unit tests and doctests, checks the build without default features, scans every example lockfile with RustSec, and builds the examples against the SDK in the checkout.
+
+### Decisions
+- Examples keep `fastedge = "0.4"` from crates.io (copyable as is), but Build Examples patches `fastedge` to the checkout (`cargo update --package fastedge` + `--locked` build with `patch.crates-io`). Chosen with the user over keeping the crates.io build (never tests the SDK being changed) or running both (one of the two always fails between a breaking change and its release). The job fails if the patch is not used, so a version bump that leaves examples behind cannot silently fall back to crates.io.
+- This immediately caught `examples/cdn/large_env_variable` breaking on the `proxywasm::dictionary::get` `Result` API (#101); adapted here. It now builds only against the repo SDK until 0.5.0 is released.
+- Doctests: dev-dependencies `anyhow`, `proxy-wasm`, `wstd` instead of `ignore`, so the examples are compiled. Handlers named `main` and `proxy_wasm::main!` (which defines `extern "C" fn main` on native targets) get a hidden `# #![no_main]`; the visible examples are unchanged. The Component Model `dictionary` example was wrong (`get` returns `Option<String>`) and is fixed.
+- `helper::deserialize_list` and its tests are gated on `proxywasm`, so `--no-default-features` builds with `-Dwarnings`.
+- Example audit uses `cargo audit` per lockfile; only vulnerabilities fail. `RUSTSEC-2023-0071` (`rsa`, HS256-only `cdn/jwt`) is ignored for that lockfile only.
+- Example lockfiles are not refreshed to `fastedge` 0.4.5 here: CI no longer uses the locked `fastedge`, and Dependabot (#103) keeps it current.
+
+### Changes
+- `.github/workflows/ci.yaml` — tests and doctests on the host target, `--no-default-features` checks, `audit-examples` job
+- `.github/workflows/build-examples.yaml` — one step that builds all examples against the repo SDK
+- `Cargo.toml` — doctest dev-dependencies
+- `src/lib.rs`, `src/proxywasm/cache.rs`, `src/proxywasm/key_value.rs` — doctests compile
+- `src/helper.rs` — `deserialize_list` behind `proxywasm`
+- `examples/cdn/large_env_variable/src/lib.rs` — handles `dictionary::get` as `Result`
+- `context/development/BUILD_AND_CI.md` — CI, Build Examples, example dependency pattern
+
+---
+
+## [2026-12-10] — Header values and sorted-set decoding (FAST-43)
+
+### Overview
+Non-UTF-8 header values are no longer corrupted, and sorted-set replies keep empty members and reject truncated entries.
+
+### Decisions
+- Header values (WIT `string`): valid UTF-8 is kept as is; any other value is mapped byte by byte to U+0000..=U+00FF (the Latin-1 / WHATWG isomorphic-decode mapping) instead of `from_utf8_lossy`. This is not an assumption that headers are Latin-1 (they carry no charset): it is the only byte-to-char mapping that accepts any bytes and keeps distinct values distinct. It is not reversible for the recipient: the host sends UTF-8, so `caf\xE9` arrives as the same `café` a UTF-8 value would. Windows-1252 (5 undefined bytes) and charset detection (unreliable on short values) were rejected. Chosen with the user over keeping lossy (loses information, merges distinct values), rejecting (breaks apps that forward obs-text from origins) and dropping the header. Exact bytes still cannot cross the WIT `string` boundary: the host sends the characters as UTF-8. Applies to `#[fastedge::http]` responses and `send_request` requests only; `wstd` / `wasi:http` carries bytes.
+- Sorted sets: `split_score` replaces the `len > 8` check, so an empty member keeps its score instead of becoming `(vec![], 0.0)`, and an entry shorter than 8 bytes fails the whole reply with `Error::Other("invalid list returned by host")` instead of a placeholder.
+
+### Changes
+- `src/helper.rs` — `header_value_to_string` and tests
+- `src/lib.rs`, `src/http_client.rs` — use it; tests expect `café` for `caf\xE9`
+- `src/proxywasm/key_value.rs` — `split_score` shared by `zrange_by_score` and `zscan`, tests, rustdoc
+- `fastedge-plugin-source/.generation-config.md`, `context/architecture/SDK_ARCHITECTURE.md`, `context/architecture/HOST_SDK_CONTRACT.md` — new behavior
+- `docs/` regenerated
+
+---
+
 ## [2026-12-10] — CI: remove the repo FOSSA workflow
 
 ### Overview
@@ -139,6 +181,27 @@ Removed every RustSec vulnerability and yanked crate from the root and example l
 - `examples/http/basic/{s3upload,watermark}/Cargo.toml` — `rusty-s3 = "0.12"`
 - `.github/dependabot.yml` — weekly grouped updates for the SDK, examples and GitHub Actions
 - `context/development/BUILD_AND_CI.md` — Dependabot section and known informational warnings
+
+---
+
+## [2026-12-09] — SDK hardening: handler errors, KV list decoding, ProxyWasm panics (FAST-43)
+
+### Overview
+Removed three ways a host reply or an app error could leak internals or trap the guest: `#[fastedge::http]` error bodies, `deserialize_list` bounds, and panics in `proxywasm::dictionary` / `proxywasm::utils`.
+
+### Decisions
+- `#[fastedge::http]` returns a generic `Internal Server Error` body and prints the error to stdout (the only captured log stream) instead of copying `error.to_string()` into the response, which could expose backend addresses, queries or credentials.
+- `deserialize_list` returns `Option` and validates every count, size and offset with checked arithmetic; the three `key_value` callers (`zrange_by_score`, `scan`, `zscan`) map `None` to `Error::Other("invalid list returned by host")`. An empty buffer is still an empty list; a 1–3 byte buffer is now an error instead of an empty list.
+- `proxywasm::dictionary::get` → `Result<Option<String>, u32>` and `proxywasm::utils::set_user_diag` → `Result<(), u32>`: chosen (with the user) over keeping the signatures and swallowing errors, so callers can handle host failures. `u32` status matches `proxywasm::secret`. This is a breaking change for the `proxywasm` feature (next release must be 0.5.0); the host ABI is unchanged.
+- The sorted-set decoders' `> size_of::<f64>()` check (empty members) is a separate FAST-43 correctness item and is left unchanged here.
+
+### Changes
+- `derive/src/lib.rs` — generic 500 body, error written to stdout with an ignored-on-failure `write_fmt` (a failed log write must not trap the guest before the response); doc comment updated
+- `src/helper.rs` — bounds-checked `deserialize_list` with a fallible `try_reserve_exact` for the item vector, tests for empty, truncated and oversized lists
+- `src/proxywasm/key_value.rs` — callers propagate an invalid list as `Error::Other`
+- `src/proxywasm/dictionary.rs`, `src/proxywasm/utils.rs` — return `Result<_, u32>` instead of panicking; docs updated
+- `fastedge-plugin-source/.generation-config.md`, `context/architecture/SDK_ARCHITECTURE.md`, `context/reference/ERROR_CODES.md` — new error and signature behavior
+- `examples/cdn/large_env_variable` still uses `fastedge = "0.4"` from crates.io; it needs `dictionary::get(...)` handled as a `Result` when it moves to 0.5
 
 ---
 

@@ -116,7 +116,7 @@ The SDK's ProxyWasm wrappers in `src/proxywasm/` translate these into Rust `Resu
 
 ### `#[fastedge::http]` (Sync)
 
-If the handler function returns `Err(...)`, the macro catches it and returns an HTTP 500 response with the error message as the response body. This is a safety net — prefer returning explicit error responses.
+If the handler function returns `Err(...)`, the macro catches it and returns an HTTP 500 response with the generic body `Internal Server Error` and prints the error to stdout (the app log), so internal details never reach the client. This is a safety net — prefer returning explicit error responses.
 
 ### `#[wstd::http_server]` (Async)
 

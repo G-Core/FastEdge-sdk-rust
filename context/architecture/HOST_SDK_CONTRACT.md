@@ -52,6 +52,8 @@ These are the `extern "C"` functions the host makes available to WASM modules. T
 | `proxy_kv_store_zscan(handle, key, len, pattern, plen, ret, ret_len)` | `Store::zscan(key, pattern)` | Sorted set pattern scan |
 | `proxy_kv_store_bf_exists(handle, key, len, item, ilen, ret)` | `Store::bf_exists(key, item)` | Bloom filter membership check |
 
+Sorted-set replies (`zrange_by_score`, `zscan`) are a `deserialize_list` list whose items are the member bytes followed by the score as a little-endian `f64` (8 bytes). The member may be empty; an item shorter than 8 bytes makes the whole reply `Error::Other`.
+
 ### Cache
 
 | FFI Function | SDK Wrapper | Purpose |

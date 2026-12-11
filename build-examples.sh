@@ -10,6 +10,11 @@
 #   examples/http/basic/*   -> wasm32-wasip1
 #   examples/http/wasi/*    -> wasm32-wasip2
 #
+# Examples depend on `fastedge` from crates.io; like CI, this script builds
+# them against the SDK in this checkout instead (a `patch.crates-io` override).
+# The example's Cargo.lock is restored afterwards, so the working tree is
+# left unchanged. Set FASTEDGE_FROM_REGISTRY=1 to build against crates.io.
+#
 # Usage:
 #   ./build-examples.sh                # build everything
 #   ./build-examples.sh cdn            # build only CDN examples
@@ -24,6 +29,31 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_ROOT"
 
 GROUP="${1:-all}"
+
+PATCH="patch.crates-io.fastedge.path=\"$REPO_ROOT\""
+
+# Build one example; against the repo SDK when it depends on fastedge.
+build_example() {
+    local target="$1"
+    if [ -n "${FASTEDGE_FROM_REGISTRY:-}" ] || ! grep -q '^name = "fastedge"$' Cargo.lock; then
+        cargo build --release --locked --target "$target"
+        return
+    fi
+    local saved rc
+    saved="$(mktemp)" || return 1
+    cp Cargo.lock "$saved" || return 1
+    if cargo update --package fastedge --config "$PATCH" \
+        && ! grep -A2 '^name = "fastedge"$' Cargo.lock | grep -q '^source = "registry'; then
+        cargo build --release --locked --target "$target" --config "$PATCH"
+        rc=$?
+    else
+        echo "fastedge still resolves from crates.io; update the example's fastedge version requirement" >&2
+        rc=1
+    fi
+    cp "$saved" Cargo.lock
+    rm -f "$saved"
+    return $rc
+}
 
 PASSED=()
 FAILED=()
@@ -53,7 +83,7 @@ build_group() {
         local name="${dir#$REPO_ROOT/}"
         echo
         echo "--- $name ---"
-        if (cd "$dir" && cargo build --release --locked --target "$target"); then
+        if (cd "$dir" && build_example "$target"); then
             PASSED+=("$name")
         else
             FAILED+=("$name")

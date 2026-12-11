@@ -29,7 +29,9 @@ use syn::{parse_macro_input, ItemFn};
 /// # Error Handling
 ///
 /// If your function returns an `Err`, the macro automatically converts it into an
-/// HTTP 500 (Internal Server Error) response with the error message in the body.
+/// HTTP 500 (Internal Server Error) response with the generic body
+/// `Internal Server Error`. The error itself is printed to stdout (the app log),
+/// never sent to the client, as it may hold internal details.
 ///
 /// # Examples
 ///
@@ -168,7 +170,16 @@ pub fn http(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 let res = match #func_name(request) {
                     Ok(res) => res,
                     Err(error) => {
-                        return internal_error(error.to_string().as_str());
+                        // The error may hold internal details (backend
+                        // addresses, queries, ...): log it, but return only a
+                        // generic message to the client. Write to stdout
+                        // fallibly: a failed log write must not trap the
+                        // guest before the response is returned.
+                        let _ = ::std::io::Write::write_fmt(
+                            &mut ::std::io::stdout(),
+                            format_args!("handler error: {}\n", error),
+                        );
+                        return internal_error("Internal Server Error");
                     }
                 };
 
