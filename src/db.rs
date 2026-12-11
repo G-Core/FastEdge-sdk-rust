@@ -116,7 +116,8 @@ pub mod sql {
         ///
         /// Fails with [`QueryAsError::Decode`] if two columns share a name (alias one of them),
         /// a row's length differs from the column count, or a `json`/`jsonb` value does not
-        /// parse (e.g. a number such as `1e400` outside the `f64` range).
+        /// parse or holds a number it cannot represent exactly: `1e400` (outside the `f64`
+        /// range) or an integer outside the `i64`/`u64` range.
         pub fn rows_as<T: DeserializeOwned>(result: QueryResult) -> Result<Vec<T>, QueryAsError> {
             let mut names = std::collections::HashSet::with_capacity(result.columns.len());
             if let Some(c) = result
@@ -164,12 +165,56 @@ pub mod sql {
                 Value::Float64(f) => f.into(),
                 // Never fall back to a string: that would let a `String` field decode a JSON
                 // value of another type.
-                Value::Json(s) => serde_json::from_str(&s).map_err(|e| {
-                    QueryAsError::Decode(format!("column `{column}`: invalid json value: {e}"))
-                })?,
+                Value::Json(s) => {
+                    let json = serde_json::from_str(&s).map_err(|e| {
+                        QueryAsError::Decode(format!("column `{column}`: invalid json value: {e}"))
+                    })?;
+                    if let Some(n) = out_of_range_integer(&s) {
+                        return Err(QueryAsError::Decode(format!(
+                            "column `{column}`: json integer {n} is outside the 64-bit range"
+                        )));
+                    }
+                    json
+                }
                 Value::Numeric(s) | Value::Text(s) => s.into(),
                 Value::Bytes(b) => b.into(),
             })
+        }
+
+        /// serde_json (without `arbitrary_precision`) reads an integer outside the `i64`/`u64`
+        /// range as an `f64`, silently changing its value. Finds such an integer in valid JSON.
+        fn out_of_range_integer(s: &str) -> Option<&str> {
+            let b = s.as_bytes();
+            let (mut i, mut in_string) = (0, false);
+            while i < b.len() {
+                let c = b[i];
+                if in_string {
+                    match c {
+                        b'\\' => i += 1, // skip the escaped byte
+                        b'"' => in_string = false,
+                        _ => {}
+                    }
+                    i += 1;
+                } else if c == b'"' {
+                    in_string = true;
+                    i += 1;
+                } else if c == b'-' || c.is_ascii_digit() {
+                    let start = i;
+                    while i < b.len()
+                        && matches!(b[i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')
+                    {
+                        i += 1;
+                    }
+                    let n = &s[start..i];
+                    let integer = !n.contains(['.', 'e', 'E']);
+                    if integer && n.parse::<i64>().is_err() && n.parse::<u64>().is_err() {
+                        return Some(n);
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+            None
         }
 
         #[cfg(test)]
@@ -245,6 +290,26 @@ pub mod sql {
                 let r = result(&["meta"], vec![vec![Value::Json(r#"{"a":[1,2]}"#.into())]]);
                 let rows: Vec<Json> = rows_as(r).unwrap();
                 assert_eq!(rows, [json!({"meta": {"a": [1, 2]}})]);
+            }
+
+            #[test]
+            fn round_trips_64_bit_json_integers() {
+                let text = r#"{"max":18446744073709551615,"min":-9223372036854775808,"s":"1844674407370955161700 \" 99999999999999999999"}"#;
+                let r = result(&["meta"], vec![vec![Value::Json(text.into())]]);
+                let rows: Vec<Json> = rows_as(r).unwrap();
+                assert_eq!(rows[0]["meta"].to_string(), text);
+            }
+
+            #[test]
+            fn rejects_out_of_range_json_integer() {
+                let r = result(
+                    &["meta"],
+                    vec![vec![Value::Json(r#"{"n":[18446744073709551617]}"#.into())]],
+                );
+                let err = rows_as::<Json>(r).unwrap_err();
+                assert!(
+                    matches!(err, QueryAsError::Decode(m) if m.contains("18446744073709551617 is outside"))
+                );
             }
 
             #[test]

@@ -15,9 +15,11 @@ These changes address the second Copilot review on #96: decoding stays type-corr
 - The example parses the query with `form_urlencoded`, so `?id=%32` and `?%69d=2` mean `id=2`.
 - Examples with a path dependency on the SDK record its version in their own lockfile. `release.yml` now runs `cargo update -p fastedge -p fastedge-derive` for each one, otherwise `build-examples` (`--locked`) fails after any bump. I checked this with a simulated bump to `0.5.0-beta.1`.
 - The batch example in HOST_SERVICES must not be a money transfer: a statement that matches zero rows still commits.
+- A JSON integer outside `i64`/`u64` (e.g. `18446744073709551617`) would be read as an `f64` and silently rounded. It is rejected with `QueryAsError::Decode`. Turning on serde_json's `arbitrary_precision` was rejected: Cargo unifies features, so it would change `serde_json` for every app that uses the SDK.
+- The `release.yml` lockfile loop checks each manifest inside an `if`, so zero path examples no longer aborts the job under `set -euo pipefail`.
 
 ### Changes
-- `src/db.rs`: `to_json` returns `Result`; new tests for a json column and an out-of-range number.
+- `src/db.rs`: `to_json` returns `Result`; `out_of_range_integer` check; tests for a json column, an out-of-range number, an out-of-range integer and a 64-bit round-trip.
 - `examples/http/wasi/db_sql_postgres/`: `form_urlencoded`, generic 500s, README error table.
 - `.github/workflows/release.yml`: refreshes the path-example lockfiles.
 - `.generation-config.md`: batch-example rule and json decode rule; `docs/HOST_SERVICES.md` regenerated.
