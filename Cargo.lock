@@ -54,6 +54,7 @@ dependencies = [
  "http",
  "mime",
  "proxy-wasm",
+ "serde",
  "serde_json",
  "thiserror",
  "wit-bindgen 0.46.0",

@@ -4,6 +4,75 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-11] — wit: FastEdge-wit main
+
+### Overview
+The `wit` submodule moves to FastEdge-wit `ed7b72b` (FastEdge-wit #15), so `0.5.0-beta.1` ships against the current WIT.
+
+### Changes
+- `wit` → `ed7b72b`.
+- `src/lib.rs`: the `wit_bindgen` `with:` block lists only `gcore:db/sql-types` and `gcore:db/sql-sync`, the `gcore:db` interfaces the world imports.
+
+---
+
+## [2026-12-11] — db::sql: strict json decode, redacted example errors, path-example locks on release
+
+### Overview
+These changes address the second Copilot review on #96: decoding stays type-correct, the example no longer echoes database errors to callers, and releases keep standalone examples buildable.
+
+### Decisions
+- `rows_as` used to turn a `json`/`jsonb` value serde_json can't parse (e.g. `1e400`, outside the `f64` range) into a string, which let a `String` field decode a number. It now fails with `QueryAsError::Decode` and names the column.
+- The example returns `{"error":"database error"}` with only the SQLSTATE `code`, because messages and decode errors can contain table names, column names and values. Details go to stdout.
+- The example parses the query with `form_urlencoded`, so `?id=%32` and `?%69d=2` mean `id=2`.
+- Examples with a path dependency on the SDK record its version in their own lockfile. `release.yml` now runs `cargo update -p fastedge -p fastedge-derive` for each one, otherwise `build-examples` (`--locked`) fails after any bump. I checked this with a simulated bump to `0.5.0-beta.1`.
+- The batch example in HOST_SERVICES must not be a money transfer: a statement that matches zero rows still commits.
+- A JSON integer outside `i64`/`u64` (e.g. `18446744073709551617`) would be read as an `f64` and silently rounded. It is rejected with `QueryAsError::Decode`. Turning on serde_json's `arbitrary_precision` was rejected: Cargo unifies features, so it would change `serde_json` for every app that uses the SDK.
+- Only integer literals (no `.` or exponent) are range-checked. `18446744073709551617.0` and `…e0` are JSON floats and round through `f64`, like `0.1`. Rejecting inexact floats has no clean boundary short of `arbitrary_precision`, so it is documented instead.
+- The `release.yml` lockfile loop checks each manifest inside an `if`, so zero path examples no longer aborts the job under `set -euo pipefail`.
+
+### Changes
+- `src/db.rs`: `to_json` returns `Result`; `out_of_range_integer` check; tests for a json column, an out-of-range number, an out-of-range integer and a 64-bit round-trip.
+- `examples/http/wasi/db_sql_postgres/`: `form_urlencoded`, generic 500s, README error table.
+- `.github/workflows/release.yml`: refreshes the path-example lockfiles.
+- `.generation-config.md`: batch-example rule and json decode rule; `docs/HOST_SERVICES.md` regenerated.
+
+---
+
+## [2026-12-10] — db_sql_postgres: 400 on invalid id; `json` feature docs
+
+### Overview
+These changes address the Copilot review on #96: invalid user input in the SQL example is now a client error, and the feature table in `SDK_API.md` covers the typed SQL rows enabled by `json`.
+
+### Decisions
+- `?id=abc` (or an out-of-range integer) answers 400 before the database is opened, instead of leaving the handler through `?` as a 500.
+- The HOST_SERVICES scope rules exempt `db::sql` from "no feature flags / no Cargo.toml changes", so regeneration no longer gets contradictory instructions (the beta pin and `json`).
+- SDK_API.md may only say HOST_SERVICES.md covers what it actually covers: key-value, secrets, dictionary, utilities and the SQL database. There is no cache section.
+
+### Changes
+- `examples/http/wasi/db_sql_postgres/`: 400 `{"error":"invalid id"}`; README usage and error table.
+- `.generation-config.md`: `json` feature rule, HOST_SERVICES exceptions, HOST_SERVICES coverage list. `generate-docs.sh`: `src/db.rs` added to the SDK_API.md sources.
+- `docs/SDK_API.md` regenerated.
+
+---
+
+## [2026-12-10] — db: ship `db::sql` only (beta), document SQL in HOST_SERVICES
+
+### Overview
+The beta SDK exposes only `fastedge::db::sql`, documented as running on the host's PostgreSQL backend.
+
+### Decisions
+- No `db::postgres` module (the slim variant): the WIT is dialect-neutral, and the docs say the backend is PostgreSQL and the SQL is PostgreSQL SQL, with SQLSTATE codes in `DbError::code`.
+- The docs do not describe the `FASTEDGE_DB_*` secrets: that binding is a local POC mechanism.
+- The docs pin `fastedge = "=0.5.0-beta.1"` in the SQL section: Cargo selects a pre-release only when the requirement names it, so a plain `0.x` requirement would resolve to a release without `db`. The repo example keeps its `path` dependency.
+
+### Changes
+- `src/db.rs`: the `sql` module doc names the PostgreSQL backend, PostgreSQL syntax and SQLSTATE codes.
+- `src/db.rs`: `rows_as` (and so `query_as`) returns `QueryAsError::Decode` on duplicate column names, which used to make the last column silently win, and on a row whose length differs from the column count, which `zip` used to truncate silently. Unit tests cover both.
+- `wit` submodule moved to FastEdge-wit main (`57b273e`).
+- `.generation-config.md`: HOST_SERVICES gains the `db::sql` source files, required content and an "SQL Database (Beta)" section; `generate-docs.sh` and `manifest.json` were updated to match. `docs/HOST_SERVICES.md` was regenerated, and its four SQL examples compile for `wasm32-wasip2`.
+
+---
+
 ## [2026-12-10] — CI runs tests, audits examples, builds examples against the repo SDK (FAST-43)
 
 ### Overview
@@ -133,6 +202,65 @@ Removed three ways a host reply or an app error could leak internals or trap the
 - `src/proxywasm/dictionary.rs`, `src/proxywasm/utils.rs` — return `Result<_, u32>` instead of panicking; docs updated
 - `fastedge-plugin-source/.generation-config.md`, `context/architecture/SDK_ARCHITECTURE.md`, `context/reference/ERROR_CODES.md` — new error and signature behavior
 - `examples/cdn/large_env_variable` still uses `fastedge = "0.4"` from crates.io; it needs `dictionary::get(...)` handled as a `Result` when it moves to 0.5
+
+---
+
+## [2026-11-05] — db: dialect-neutral SQL; `Column.type_name`; example `db_sql_postgres`
+
+### Overview
+`gcore:db/sql` is documented as dialect-neutral: SQL text, placeholders and error codes are the bound
+database's, and the host picks the backend from the binding's configuration. Still `0.1.0`
+(unreleased).
+
+### Decisions
+- No `dialect()` call: binding a database of the wrong dialect is the developer's mistake
+- The example is named after its dialect (PostgreSQL schema, `$1` placeholders), so a SQLite example
+  can sit beside it later
+
+### Changes
+- `wit` submodule → FastEdge-wit `feat/db-interface-all` a23194c
+- `Column.type_name` (the database's type name, e.g. `int4`) replaces the PostgreSQL `type_oid`
+- `src/db.rs` — module docs describe the dialect as the bound database's
+- `examples/http/wasi/db_sql/` → `examples/http/wasi/db_sql_postgres/`
+
+## [2026-10-27] — db: bind `gcore:db/sql-sync` (WIT split)
+
+### Overview
+FastEdge-wit split `gcore:db/sql` into `sql-types` + `sql-sync`, mirroring `cache-types` / `cache-sync`.
+
+### Decisions
+- Rust stays on the sync interface by default; the plain `sql` name is reserved for an async (pollable)
+  variant intended for the JS SDK. Public API `fastedge::db::sql` is unchanged.
+
+### Changes
+- `wit` submodule → FastEdge-wit `feat/db-interface` 83a7d08
+- `src/lib.rs` — `with:` generates `gcore:db/sql-types@0.1.0` and `gcore:db/sql-sync@0.1.0`
+- `src/db.rs` — re-exports `Database` from `sql_sync`, data types from `sql_types`
+
+---
+
+## [2026-10-27] — POC: `fastedge::db::sql` (gcore:db/sql@0.1.0)
+
+### Overview
+Added `fastedge::db::sql`: SQL database (PostgreSQL, Neon in the POC) bound to the app by name; the host holds the credentials.
+
+### Decisions
+- Module path `fastedge::db::sql` mirrors the WIT package `gcore:db/sql`, and keeps it apart from `fastedge::key_value` (Edge Storage).
+- Re-export the generated types (`Database`, `Value`, `QueryResult`, `Error`, `DbError`, ...) as is, plus a thin layer: `params!` / `ToSql` for parameters, and `QueryAs::query_as::<T>` / `rows_as` decoding rows by column name via serde_json.
+- `query_as` is behind the existing `json` feature (now also enables optional `serde`), so the default build gains no deps. Alternatives: sqlx/diesel (own the connection, don't fit), a custom serde Deserializer (more code, same result).
+- Calls are blocking (sync WIT). Async (futures / WASI p3) is an open decision; see coordinator `db-integration/context/async-calls.md`.
+
+### Changes
+- `wit` submodule → FastEdge-wit `feat/db-interface` (`deps/db/sql.wit`, world imports `gcore:db/sql@0.1.0`)
+- `src/lib.rs` — `with: { "gcore:db/sql@0.1.0": generate }` in `generate!`; `pub mod db`
+- `src/db.rs` — new: `db::sql` re-exports, `ToSql`, `params!`, `QueryAs`, `rows_as`, `QueryAsError`
+- `Cargo.toml` — optional `serde`, `json = ["serde_json", "serde"]`
+- `examples/http/wasi/db_sql/` — new wstd example + `schema.sql`; `examples/README.md` entry
+
+### Follow-up
+- `examples/http/wasi/db_sql/Cargo.toml` uses a path dependency until `fastedge::db` is published (same as `examples/cdn/cache`).
+- The `wit` submodule points at a FastEdge-wit commit that is not pushed yet (`6ddb92e`).
+- Not yet: fixtures, SDK_ARCHITECTURE/PROJECT_OVERVIEW updates, plugin manifest entries, docs generation.
 
 ---
 
