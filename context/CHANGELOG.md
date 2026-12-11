@@ -4,6 +4,17 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-11] — wit: FastEdge-wit main
+
+### Overview
+The `wit` submodule moves to FastEdge-wit `ed7b72b` (FastEdge-wit #15), so `0.5.0-beta.1` ships against the current WIT.
+
+### Changes
+- `wit` → `ed7b72b`.
+- `src/lib.rs`: the `wit_bindgen` `with:` block lists only `gcore:db/sql-types` and `gcore:db/sql-sync`, the `gcore:db` interfaces the world imports.
+
+---
+
 ## [2026-12-11] — db::sql: strict json decode, redacted example errors, path-example locks on release
 
 ### Overview
