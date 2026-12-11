@@ -11,9 +11,14 @@ async fn main(_request: Request<Body>) -> anyhow::Result<Response<Body>> {
         _ => String::new(),
     };
 
-    Ok(Response::builder()
-        .status(200)
-        .body(Body::from(format!(
-            "Username: {username}, Password: {password}"
-        )))?)
+    // Never return or log a secret's value: report only whether it is set.
+    let password_status = if password.is_empty() {
+        "not set".to_string()
+    } else {
+        format!("set ({} bytes)", password.len())
+    };
+
+    Ok(Response::builder().status(200).body(Body::from(format!(
+        "Username: {username}, Password: {password_status}"
+    )))?)
 }

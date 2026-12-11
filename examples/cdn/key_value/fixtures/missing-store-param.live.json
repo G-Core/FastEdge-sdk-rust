@@ -1,8 +1,0 @@
-{
-  "expected": {
-    "bodyContains": "Missing required param 'store'",
-    "headers": {
-      "content-type": "application/json"
-    }
-  }
-}

@@ -1,0 +1,34 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "cors on the request headers hook (preflight) and the response headers hook (CORS headers) in front of a JSON API (a fixed response; deploying asks for the real origin)",
+  "apps": {
+    "cors": {
+      "wasm": "../target/wasm32-wasip1/release/cors.wasm",
+      "dotenv": {
+        "enabled": true,
+        "path": "../fixtures"
+      }
+    }
+  },
+  "main": {
+    "hooks": {
+      "onRequestHeaders": "cors",
+      "onResponseHeaders": "cors"
+    },
+    "origin": {
+      "builtIn": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"data\": \"ok\"}"
+      }
+    }
+  },
+  "request": {
+    "url": "https://api.example.com/api/data",
+    "headers": {
+      "origin": "https://app.example.com"
+    }
+  }
+}

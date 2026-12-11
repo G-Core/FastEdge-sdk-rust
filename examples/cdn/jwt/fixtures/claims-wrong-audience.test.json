@@ -1,0 +1,26 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "JWT_AUDIENCE set, token issued for another audience: returns 403",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/jwt.wasm"
+  },
+  "request": {
+    "url": "https://example.com",
+    "headers": {
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20iLCJhdWQiOiJvdGhlci1zZXJ2aWNlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.062SNwPpIbkynkRAblvpD202IX12cmCpRdqMDGuQSqM"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "./claims"
+  }
+}

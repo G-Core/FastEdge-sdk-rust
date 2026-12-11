@@ -1,21 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Basic request — verifies time logging at request and response phases",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "response": {
-    "headers": {},
-    "body": ""
-  },
-  "logLevel": 2,
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Logs the hour on the request and on the response; the origin response passes through",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/log_time.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
   }
 }

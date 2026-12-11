@@ -4,13 +4,14 @@
 
 Demonstrates slot-based secret retrieval for secret rotation scenarios using `secret::get_effective_at()`.
 
-Compares the current secret value with the value effective at a given slot, returning both as JSON. This lets you validate that rotation is working correctly before removing the old slot.
+Compares the current secret value with the value effective at a given slot and reports, as JSON, whether each is set, its length and whether the two are the same. This lets you validate that rotation is working correctly before removing the old slot. Secret values are never returned.
 
 ## Usage
 
+The app reads the secret `TOKEN_SECRET`. The name is fixed on purpose: taking it from the request would let any caller probe the app's other secrets.
+
 | Request header | Default | Description |
 |---|---|---|
-| `x-secret-name` | `TOKEN_SECRET` | Name of the secret to query |
 | `x-slot` | current Unix timestamp | Slot value passed to `get_effective_at` |
 
 ## How slots work
@@ -34,8 +35,8 @@ When used with token `iat` (issued-at) timestamps, `get_effective_at(name, claim
 {
   "secret_name": "TOKEN_SECRET",
   "slot": 0,
-  "current": "new-password",
-  "effective_at_slot": "old-password",
+  "current": { "set": true, "length": 12 },
+  "effective_at_slot": { "set": true, "length": 12 },
   "is_same": false
 }
 ```

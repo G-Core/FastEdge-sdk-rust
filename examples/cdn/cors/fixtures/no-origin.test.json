@@ -1,27 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "No Origin header (same-origin or non-browser request) — CORS processing skipped entirely",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/api/data",
-    "headers": {
-      "host": "api.example.com"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "No Origin header (same-origin or non-browser request): CORS skipped",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cors.wasm"
   },
-  "response": {
-    "headers": {
-      "content-type": "application/json"
-    },
-    "body": "{\"data\": \"ok\"}"
+  "request": {
+    "url": "https://api.example.com/api/data"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"data\": \"ok\"}"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

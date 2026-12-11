@@ -1,26 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Query params present but 'store' param missing — returns error",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.query": "action=get&key=mykey"
-  },
-  "response": {
-    "headers": {
-      "content-type": "text/plain"
-    },
-    "body": "upstream response"
-  },
-  "logLevel": 2,
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Query string without store: JSON error",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/key_value.wasm"
+  },
+  "request": {
+    "url": "https://example.com/?action=get&key=mykey"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "upstream response"
+    }
   }
 }

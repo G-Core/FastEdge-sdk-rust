@@ -1,0 +1,22 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "The origin answers 404: the response passes through unconverted",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/convert_image.wasm"
+  },
+  "request": {
+    "url": "https://example.com/missing.png",
+    "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

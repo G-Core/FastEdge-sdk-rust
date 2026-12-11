@@ -19,13 +19,36 @@ Unlike the [key_value](../key_value/) example there is no `store` parameter: the
 | `?action=purge` | Delete every key owned by this app; returns the number deleted. |
 | `?action=purgePrefix&prefix=<prefix>` | Delete this app's keys starting with `prefix`; returns the number deleted. |
 
-Defaults to `action=get` when `action` is omitted. All responses are JSON; errors return status 500 with `{"error": "..."}`.
+Defaults to `action=get` when `action` is omitted. All responses are JSON. A bad parameter or a failed cache call replaces the body with `{"error": "..."}` and keeps the origin's status (the body is written in `onResponseBody`, after the status has gone out); the admin-token checks below answer with their own status.
+
+## Admin token
+
+`get` and `exists` are open to anyone. Every action that changes the cache — `set`, `delete`, `incr`, `expire`, `purge`, `purgePrefix` — needs `Authorization: Bearer <ADMIN_TOKEN>`, where `ADMIN_TOKEN` is a secret of the app:
+
+| Request | Response |
+|---|---|
+| Valid token | The action runs |
+| Missing or wrong token | 401 `{"error": "Unauthorized"}` |
+| `ADMIN_TOKEN` secret not set | 403 `{"error": "Cache administration is disabled: ADMIN_TOKEN is not set"}` |
+
+The check runs in `on_http_request_headers`, so a refused request gets a local response and never reaches the origin. The `Authorization` header is removed from every request before it is forwarded, so the token never reaches the origin either (on the edge the origin still gets an empty `Authorization` header, without the token; the FastEdge debugger drops it).
 
 ```sh
-curl 'https://<your-app>/?action=set&key=hits&value=0&ttl=60000'
-curl 'https://<your-app>/?action=incr&key=hits&delta=1'
+curl -H "Authorization: Bearer $ADMIN_TOKEN" 'https://<your-app>/?action=set&key=hits&value=0&ttl=60000'
+curl -H "Authorization: Bearer $ADMIN_TOKEN" 'https://<your-app>/?action=incr&key=hits&delta=1'
 curl 'https://<your-app>/?action=get&key=hits'
 ```
+
+## Test it
+
+```sh
+cd fastedge-test
+npm install
+npm test    # builds the app, then runs every fixture
+```
+
+- `fixtures/*.test.json` are the scenarios, one per action plus the admin-token cases; `fixtures/.env` sets the `ADMIN_TOKEN` secret. Each test run starts with an empty cache; the suite also checks that a value set by one request is read by the next. Open a fixture in the FastEdge debugger (or VS Code) to step through it.
+- Build with Rust 1.99 or older for now: CDN apps do not link on Rust 1.100+ until the next proxy-wasm release.
 
 ## Build
 
@@ -42,3 +65,4 @@ cargo build --release
 - `fastedge::proxywasm::cache::incr(key, delta)` — atomic counter update, returns the new value
 - `fastedge::proxywasm::cache::expire(key, ttl_ms)` — re-arm a key's expiry, returns whether the key existed
 - `fastedge::proxywasm::cache::purge()` / `purge_prefix(prefix)` — bulk delete, returns the number of keys removed
+- `fastedge::proxywasm::secret::get("ADMIN_TOKEN")` — admin token for the actions that change the cache

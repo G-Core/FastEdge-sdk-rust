@@ -58,7 +58,8 @@ impl HttpContext for CorsContext {
 
         // Handle preflight OPTIONS request
         let method = self
-            .get_http_request_header(":method")
+            .get_property(vec!["request.method"])
+            .and_then(|bytes| String::from_utf8(bytes).ok())
             .unwrap_or_default();
 
         if method == "OPTIONS" {

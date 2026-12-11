@@ -1,28 +1,26 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Wildcard ALLOWED_ORIGINS=* — returns * as Access-Control-Allow-Origin for any origin",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/api/public",
-    "headers": {
-      "host": "api.example.com",
-      "Origin": "https://anywhere.example.com"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "ALLOWED_ORIGINS=*: Access-Control-Allow-Origin is * for any origin, without Vary",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cors.wasm"
   },
-  "response": {
+  "request": {
+    "url": "https://api.example.com/api/public",
     "headers": {
-      "content-type": "application/json"
-    },
-    "body": "{\"public\": true}"
+      "origin": "https://anywhere.example.com"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"data\": \"ok\"}"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "wildcard"
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

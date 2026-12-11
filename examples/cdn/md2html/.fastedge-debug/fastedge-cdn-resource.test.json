@@ -1,0 +1,31 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "md2html on all three hooks in front of a Markdown origin (a local file; deploying asks for the real origin)",
+  "apps": {
+    "md2html": {
+      "wasm": "../target/wasm32-wasip1/release/md2html.wasm",
+      "dotenv": {
+        "enabled": true,
+        "path": "../fixtures"
+      }
+    }
+  },
+  "main": {
+    "hooks": {
+      "onRequestHeaders": "md2html",
+      "onResponseHeaders": "md2html",
+      "onResponseBody": "md2html"
+    },
+    "origin": {
+      "builtIn": {
+        "headers": {
+          "content-type": "text/markdown; charset=utf-8"
+        },
+        "bodyFile": "../fixtures/origin/repo/main/readme.md"
+      }
+    }
+  },
+  "request": {
+    "url": "https://example.com/readme.md"
+  }
+}

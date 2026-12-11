@@ -1,25 +1,29 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Preflight OPTIONS request — returns 204 with full CORS headers, no origin fetch",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Preflight OPTIONS request from an allowed origin: 204 with the CORS headers, the origin is not called",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cors.wasm"
+  },
   "request": {
     "method": "OPTIONS",
-    "url": "http://fastedge-builtin.debug/api/data",
+    "url": "https://api.example.com/api/data",
     "headers": {
-      "host": "api.example.com",
-      "Origin": "https://app.example.com",
-      ":method": "OPTIONS",
-      "Access-Control-Request-Method": "POST",
-      "Access-Control-Request-Headers": "Content-Type, Authorization, X-Custom-Header"
-    },
-    "body": ""
+      "origin": "https://app.example.com",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "Content-Type, Authorization, X-Custom-Header"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"data\": \"ok\"}"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

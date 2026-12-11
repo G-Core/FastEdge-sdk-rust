@@ -1,20 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Path /403 — returns 403 Forbidden local response",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.path": "/403"
-  },
-  "logLevel": 2,
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Path /403: answers 403 itself; the origin is never asked",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/custom.wasm"
+  },
+  "request": {
+    "url": "https://example.com/403"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "Hello from the origin\n"
+    }
   }
 }

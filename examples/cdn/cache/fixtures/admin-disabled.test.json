@@ -1,0 +1,22 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Cache delete while ADMIN_TOKEN is not set: administration disabled, 403",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache.wasm"
+  },
+  "request": {
+    "url": "https://example.com/?action=delete&key=mykey",
+    "headers": {
+      "authorization": "Bearer test-admin-token"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "upstream response"
+    }
+  }
+}

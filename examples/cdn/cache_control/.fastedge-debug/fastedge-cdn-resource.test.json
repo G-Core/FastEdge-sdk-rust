@@ -1,0 +1,30 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "cache_control on the response headers hook in front of an origin serving HTML (a fixed response; deploying asks for the real origin)",
+  "apps": {
+    "cache_control": {
+      "wasm": "../target/wasm32-wasip1/release/cache_control.wasm",
+      "dotenv": {
+        "enabled": true,
+        "path": "../fixtures"
+      }
+    }
+  },
+  "main": {
+    "hooks": {
+      "onResponseHeaders": "cache_control"
+    },
+    "origin": {
+      "builtIn": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<html><body>Hello</body></html>"
+      }
+    }
+  },
+  "request": {
+    "url": "https://example.com/"
+  }
+}

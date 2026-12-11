@@ -1,0 +1,31 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "convert_image on all three hooks in front of an image origin (a local folder; deploying asks for the real origin)",
+  "apps": {
+    "convert_image": {
+      "wasm": "../target/wasm32-wasip1/release/convert_image.wasm",
+      "dotenv": {
+        "enabled": true,
+        "path": "../fixtures"
+      }
+    }
+  },
+  "main": {
+    "hooks": {
+      "onRequestHeaders": "convert_image",
+      "onResponseHeaders": "convert_image",
+      "onResponseBody": "convert_image"
+    },
+    "origin": {
+      "builtIn": {
+        "files": "../fixtures/origin"
+      }
+    }
+  },
+  "request": {
+    "url": "https://example.com/frog.png",
+    "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
+    }
+  }
+}

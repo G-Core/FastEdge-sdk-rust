@@ -1,14 +1,19 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Dispatches outbound HTTP call to httpbin.org",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {},
-    "body": ""
-  },
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "The app calls httpbin.org/ip, then lets the request through to the origin",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/http_call.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
   }
 }

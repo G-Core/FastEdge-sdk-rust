@@ -38,6 +38,15 @@ After extracting all properties, the handler checks for override query parameter
 | `?host=<value>` | `request.host` |
 | `?path=<value>` | `request.path` |
 
+## Where the request goes
+
+The app runs in `onRequestHeaders` before the CDN cache (the default stage). There, writing a `request.url` with a host (`?url=`) or `request.host` (`?host=`):
+- uses the url's scheme, or `http` for a bare host; `?path=` still applies to the new address;
+- sends the request straight to the new address with the client's `Host` header, so the origin must accept that `Host`. The CDN cache layer, the shield and the app's later hooks (`onRequestBody`, `onResponseHeaders`, `onResponseBody`) are skipped.
+- is ignored if the url has no host, or if the new host does not resolve or resolves to a private address; the request then goes to the configured origin.
+
+To reroute and keep the later hooks, run the app's request-headers hook after the cache instead (`on_request_headers_after_cache` in the CDN rule's FastEdge options): the request is then rerouted with the CDN's origin `Host` setting, over `https`.
+
 ## nginx log field
 
 Sets `nginx.log_field1` to `"from_wasm nginx.log_field1"` on every request, demonstrating how to write custom values into the CDN access log.
@@ -49,6 +58,13 @@ cargo build --release
 # Output: target/wasm32-wasip1/release/properties.wasm
 ```
 
-## Notes
+## Test it
 
-`fixtures/force-server-properties.json` is a visual-debugger configuration file (no `.test.json` extension), not a test fixture. It is used to seed server-side properties when running the app in the FastEdge visual debugger.
+```sh
+cd fastedge-test
+npm install
+npm test    # builds the app, then runs every fixture
+```
+
+- `fixtures/*.test.json` are the scenarios. The URL gives the `request.*` properties and the `client` preset gives the geo ones; `force-server-properties` sets the geo properties explicitly instead. `fixtures/origin/` stands in for your origin; the override fixtures reroute to httpbin.org, which echoes the request it got (this needs internet access). Open a fixture in the FastEdge debugger (or VS Code) to step through it.
+- Build with Rust 1.99 or older for now: CDN apps do not link on Rust 1.100+ until the next proxy-wasm release.

@@ -1,27 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "XML API response — same no-cache treatment as JSON when API_MAX_AGE=0",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/api/feed",
-    "headers": {
-      "host": "api.example.com"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "XML API response: the same no-cache treatment as JSON when API_MAX_AGE=0",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
   },
-  "response": {
-    "headers": {
-      "content-type": "application/xml"
-    },
-    "body": "<feed><entry>test</entry></feed>"
+  "request": {
+    "url": "https://example.com/api/feed"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/xml"
+      },
+      "body": "<feed><entry>test</entry></feed>"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

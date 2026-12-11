@@ -1,0 +1,23 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Cache set without a token: rejected with 401, cache untouched",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache.wasm"
+  },
+  "request": {
+    "url": "https://example.com/?action=set&key=mykey&value=myvalue&ttl=60000"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "upstream response"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

@@ -1,25 +1,18 @@
 {
-  "appType": "proxy-wasm",
-  "description": "All geo properties set - extracts and adds to response headers",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug?test=value",
-    "headers": {},
-    "body": ""
-  },
-  "properties": {
-    "request.x_real_ip": "203.0.113.1",
-    "request.country": "LU",
-    "request.city": "Luxembourg",
-    "request.asn": "12345",
-    "request.geo.long": "6.1319",
-    "request.geo.lat": "49.6116",
-    "request.country.name": "Luxembourg",
-    "request.region": "LU",
-    "request.continent": "Europe"
-  },
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "A client in Germany: every property is read and added as a response header",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/properties.wasm"
+  },
+  "request": {
+    "url": "https://example.com/test.txt?test=value"
+  },
+  "client": {
+    "preset": "de"
+  },
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
   }
 }

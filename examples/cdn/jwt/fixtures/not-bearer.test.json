@@ -1,0 +1,26 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Authorization with another scheme (Basic): 403 Token not found",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/jwt.wasm"
+  },
+  "request": {
+    "url": "https://example.com/",
+    "headers": {
+      "authorization": "Basic dXNlcjpwYXNz"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

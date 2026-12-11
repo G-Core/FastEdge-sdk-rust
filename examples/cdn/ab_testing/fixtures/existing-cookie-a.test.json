@@ -1,33 +1,22 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Returning visitor with variant A cookie — routes to variant A path",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Returning visitor with the variant A cookie: served the /a page",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/ab_testing.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
+    "url": "https://example.com/landing",
     "headers": {
-      "host": "example.com",
-      "Cookie": "fe_exp_homepage-hero=A"
-    },
-    "body": ""
+      "cookie": "fe_exp_homepage-hero=A"
+    }
   },
-  "properties": {
-    "request.host": "example.com",
-    "request.path": "/landing",
-    "request.url": "http://example.com/landing"
-  },
-  "response": {
-    "headers": {
-      "content-type": "text/html"
-    },
-    "body": "<html><body>Variant A page</body></html>"
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

@@ -1,17 +1,13 @@
 {
-  "appType": "proxy-wasm",
-  "description": "LARGE_CONFIG not set — x-config-size header shows 0",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "logLevel": 2,
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Dotenv off, so LARGE_CONFIG is unset: x-config-size is 0",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/large_env_variable.wasm"
+  },
+  "request": {
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "url": "built-in"
   }
 }

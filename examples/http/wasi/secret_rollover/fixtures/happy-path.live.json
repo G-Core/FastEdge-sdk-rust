@@ -1,9 +1,0 @@
-{
-  "expected": {
-    "status": 200,
-    "headers": {
-      "content-type": "application/json"
-    },
-    "bodyContains": "\"secret_name\":\"TOKEN_SECRET\""
-  }
-}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "key_value on both response hooks: it replaces the origin's body with the KV result (deploying asks for the real origin; attach the mystore KV store)",
+  "apps": {
+    "key_value": {
+      "wasm": "../target/wasm32-wasip1/release/key_value.wasm"
+    }
+  },
+  "main": {
+    "hooks": {
+      "onResponseHeaders": "key_value",
+      "onResponseBody": "key_value"
+    },
+    "origin": {
+      "builtIn": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "upstream response"
+      }
+    }
+  },
+  "request": {
+    "url": "https://example.com/?store=mystore&action=get&key=mykey"
+  }
+}

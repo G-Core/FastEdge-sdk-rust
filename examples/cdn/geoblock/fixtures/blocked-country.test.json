@@ -1,24 +1,26 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Request from blacklisted country CN — returns 403 Forbidden",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Client in China (CN is in BLACKLIST): 403 Forbidden",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/geoblock.wasm"
   },
-  "properties": {
-    "request.country": "CN"
+  "request": {
+    "url": "https://example.com/"
+  },
+  "client": {
+    "country": "CN"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "Hello from the origin\n"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

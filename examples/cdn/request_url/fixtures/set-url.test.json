@@ -1,0 +1,16 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "set-url with a host: the request goes straight to that URL",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/request_url.wasm"
+  },
+  "request": {
+    "url": "https://example.com/original-path?page=1",
+    "headers": {
+      "set-url": "https://httpbin.org/anything/new-path?page=2"
+    }
+  },
+  "origin": {
+    "url": "built-in"
+  }
+}

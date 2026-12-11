@@ -1,8 +1,8 @@
 {
   "appType": "http-wasm",
-  "description": "POST request → 405 Method Not Allowed before auth check",
+  "description": "GET request → 405 Method Not Allowed before auth check, device untouched",
   "request": {
-    "method": "POST",
+    "method": "GET",
     "path": "/"
   }
 }

@@ -1,21 +1,15 @@
 {
-  "appType": "proxy-wasm",
-  "description": "No env vars configured — returns 500 misconfigured error",
-  "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.host": "example.com",
-    "request.path": "/landing"
-  },
-  "logLevel": 2,
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "Dotenv off, so EXPERIMENT_NAME is unset: 500 misconfigured",
   "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
+    "path": "target/wasm32-wasip1/release/ab_testing.wasm"
+  },
+  "request": {
+    "url": "https://example.com/landing"
+  },
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
   }
 }

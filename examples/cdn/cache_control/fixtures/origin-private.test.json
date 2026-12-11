@@ -1,0 +1,24 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "HTML response the origin marked private: origin Cache-Control kept, not made public",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
+  },
+  "request": {
+    "url": "https://example.com/page.html"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "private, max-age=60"
+      },
+      "body": "<html><body>Hi</body></html>"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

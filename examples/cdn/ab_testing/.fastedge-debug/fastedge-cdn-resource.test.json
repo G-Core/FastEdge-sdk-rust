@@ -1,0 +1,27 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/resource-config.schema.json",
+  "description": "ab_testing on the request and response headers hooks in front of a site with /a and /b variants (a local folder; deploying asks for the real origin)",
+  "apps": {
+    "ab_testing": {
+      "wasm": "../target/wasm32-wasip1/release/ab_testing.wasm",
+      "dotenv": {
+        "enabled": true,
+        "path": "../fixtures"
+      }
+    }
+  },
+  "main": {
+    "hooks": {
+      "onRequestHeaders": "ab_testing",
+      "onResponseHeaders": "ab_testing"
+    },
+    "origin": {
+      "builtIn": {
+        "files": "../fixtures/origin"
+      }
+    }
+  },
+  "request": {
+    "url": "https://example.com/landing"
+  }
+}

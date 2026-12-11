@@ -1,8 +1,0 @@
-{
-  "expected": {
-    "bodyContains": "mykey",
-    "headers": {
-      "content-type": "application/json"
-    }
-  }
-}

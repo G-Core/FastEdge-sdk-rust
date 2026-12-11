@@ -1,31 +1,22 @@
 {
-  "appType": "proxy-wasm",
-  "description": "Extension gif is not in FORMATS_TO_TRANSFORM list (jpg,png) — app does not schedule conversion",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "gif is not in FORMATS_TO_TRANSFORM: the original image passes through",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/convert_image.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug/animation.gif",
+    "url": "https://example.com/frog.gif",
     "headers": {
-      "host": "example.com",
-      "User-Agent": "Mozilla/5.0 TestBrowser"
-    },
-    "body": ""
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
+    }
   },
-  "response": {
-    "headers": {
-      "content-type": "image/gif"
-    },
-    "body": ""
-  },
-  "properties": {
-    "request.extension": "gif"
+  "origin": {
+    "builtIn": {
+      "files": "origin"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }

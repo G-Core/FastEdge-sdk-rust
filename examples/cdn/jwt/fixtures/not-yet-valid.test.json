@@ -1,0 +1,26 @@
+{
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "JWT whose nbf is in the future: returns 403",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/jwt.wasm"
+  },
+  "request": {
+    "url": "https://example.com",
+    "headers": {
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJuYmYiOjQxMDI0NDQ3OTksImV4cCI6NDEwMjQ0NDgwMH0.aYS9T37NZ6H3TPglUXK8frHWaZfhUML1GfkwMnUUfsQ"
+    }
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "OK"
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  }
+}

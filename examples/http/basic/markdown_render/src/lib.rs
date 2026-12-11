@@ -8,9 +8,9 @@ use fastedge::{
     body::Body,
     http::{header, Error, Method, Request, Response, StatusCode},
 };
-use pulldown_cmark::{Options, Parser};
+use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
 use std::env;
-use url::Url;
+use url::{Origin, Url};
 
 #[fastedge::http]
 fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
@@ -30,6 +30,12 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
             .body(Body::from("Misconfigured app\n"));
     };
     let base = base.trim_end_matches('/').to_string();
+    // Redirects are followed only within BASE's origin (scheme, host and port).
+    let Ok(allowed_origin) = Url::parse(&base).map(|url| url.origin()) else {
+        return Response::builder()
+            .status(StatusCode::INTERNAL_SERVER_ERROR)
+            .body(Body::from("Misconfigured app\n"));
+    };
 
     let path = req.uri().path();
     if path.is_empty() || path == "/" {
@@ -49,7 +55,7 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
             .body(Body::empty());
     };
 
-    let rsp = match request(sub_req) {
+    let rsp = match request(sub_req, &allowed_origin) {
         Err(status) => return Response::builder().status(status).body(Body::empty()),
         Ok(s) => s,
     };
@@ -62,7 +68,8 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
     let parser = Parser::new_ext(
         md.as_str(),
         Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES,
-    );
+    )
+    .map(sanitize);
 
     let mut html = String::new();
     html.push_str("<!DOCTYPE html><html>");
@@ -89,11 +96,16 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
 
 const MAX_REDIRECTS: u8 = 5;
 
-fn request(req: Request<Body>) -> Result<Response<Body>, StatusCode> {
-    request_inner(req, 0)
+fn request(req: Request<Body>, allowed_origin: &Origin) -> Result<Response<Body>, StatusCode> {
+    request_inner(req, allowed_origin, 0)
 }
 
-fn request_inner(req: Request<Body>, depth: u8) -> Result<Response<Body>, StatusCode> {
+fn request_inner(
+    req: Request<Body>,
+    allowed_origin: &Origin,
+    depth: u8,
+) -> Result<Response<Body>, StatusCode> {
+    let current_url = req.uri().to_string();
     let rsp = match fastedge::send_request(req) {
         Err(error) => {
             let status_code = match error {
@@ -111,12 +123,17 @@ fn request_inner(req: Request<Body>, depth: u8) -> Result<Response<Body>, Status
     let status = rsp.status();
     if is_redirect(status) && depth < MAX_REDIRECTS {
         if let Some(location) = rsp.headers().get(header::LOCATION) {
-            let new_url = Url::parse(
-                location
-                    .to_str()
-                    .or(Err(StatusCode::INTERNAL_SERVER_ERROR))?,
-            )
-            .or(Err(StatusCode::INTERNAL_SERVER_ERROR))?;
+            let location = location
+                .to_str()
+                .or(Err(StatusCode::INTERNAL_SERVER_ERROR))?;
+            // Location may be relative: resolve it against the URL just fetched.
+            let new_url = Url::parse(&current_url)
+                .and_then(|current| current.join(location))
+                .or(Err(StatusCode::INTERNAL_SERVER_ERROR))?;
+            if new_url.origin() != *allowed_origin {
+                println!("refusing redirect outside BASE origin: {}", new_url);
+                return Err(StatusCode::BAD_GATEWAY);
+            }
 
             let sub_req = Request::builder()
                 .method(Method::GET)
@@ -124,7 +141,7 @@ fn request_inner(req: Request<Body>, depth: u8) -> Result<Response<Body>, Status
                 .body(Body::empty())
                 .or(Err(StatusCode::INTERNAL_SERVER_ERROR))?;
 
-            return request_inner(sub_req, depth + 1);
+            return request_inner(sub_req, allowed_origin, depth + 1);
         }
     }
     if status == StatusCode::OK {
@@ -145,4 +162,59 @@ const REDIRECT_CODES: &[StatusCode] = &[
 
 fn is_redirect(status_code: StatusCode) -> bool {
     return REDIRECT_CODES.contains(&status_code);
+}
+
+/// Makes Markdown safe to serve as HTML on this app's origin: raw HTML in the
+/// document is shown as text, and links and images may only point to http(s),
+/// mailto or relative URLs. Without this, a document containing `<script>` or
+/// `[x](javascript:...)` runs script for anyone who opens the rendered page.
+fn sanitize(event: Event<'_>) -> Event<'_> {
+    match event {
+        Event::Html(html) | Event::InlineHtml(html) => Event::Text(html),
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Link {
+            link_type,
+            dest_url: safe_url(dest_url),
+            title,
+            id,
+        }),
+        Event::Start(Tag::Image {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Image {
+            link_type,
+            dest_url: safe_url(dest_url),
+            title,
+            id,
+        }),
+        other => other,
+    }
+}
+
+/// Keeps relative URLs and http, https and mailto ones; anything else becomes `#`.
+fn safe_url(url: CowStr<'_>) -> CowStr<'_> {
+    // A URL has a scheme only if a `:` comes before any `/`, `?` or `#`.
+    let Some(colon) = url.find(':') else {
+        return url;
+    };
+    if url[..colon].contains(['/', '?', '#']) {
+        return url;
+    }
+    // Browsers ignore whitespace and control characters inside the scheme
+    // ("java\tscript:"), so drop them before comparing.
+    let scheme: String = url[..colon]
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    match scheme.as_str() {
+        "http" | "https" | "mailto" => url,
+        _ => CowStr::Borrowed("#"),
+    }
 }

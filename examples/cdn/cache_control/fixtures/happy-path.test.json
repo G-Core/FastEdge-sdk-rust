@@ -1,23 +1,23 @@
 {
-  "appType": "proxy-wasm",
-  "description": "HTML response — sets public cache with must-revalidate and Vary header",
+  "$schema": "../fastedge-test/node_modules/@gcoredev/fastedge-test/schemas/fastedge-config.test.schema.json",
+  "description": "HTML response: public cache with must-revalidate and Vary: Accept-Encoding",
+  "wasm": {
+    "path": "target/wasm32-wasip1/release/cache_control.wasm"
+  },
   "request": {
-    "method": "GET",
-    "url": "http://fastedge-builtin.debug",
-    "headers": {
-      "host": "example.com",
-      "content-type": "text/html; charset=utf-8",
-      "x-debugger-content": "body-only"
-    },
-    "body": "<html><body>Hello</body></html>"
+    "url": "https://example.com/"
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "body": "<html><body>Hello</body></html>"
+    }
   },
   "dotenv": {
     "enabled": true,
     "path": "."
-  },
-  "logLevel": 2,
-  "wasm": {
-    "path": "<workspace>/.fastedge-debug/app.wasm",
-    "description": "Default debugger WASM binary"
   }
 }
