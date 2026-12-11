@@ -1,0 +1,22 @@
+{
+  "appType": "proxy-wasm",
+  "description": "JWT_AUDIENCE set, token issued for another audience \u2014 returns 403",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug",
+    "headers": {
+      "host": "example.com",
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20iLCJhdWQiOiJvdGhlci1zZXJ2aWNlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.062SNwPpIbkynkRAblvpD202IX12cmCpRdqMDGuQSqM"
+    },
+    "body": ""
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "./claims"
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}

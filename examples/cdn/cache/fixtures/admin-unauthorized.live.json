@@ -1,0 +1,9 @@
+{
+  "expected": {
+    "status": 401,
+    "bodyContains": "Unauthorized",
+    "headers": {
+      "content-type": "application/json"
+    }
+  }
+}

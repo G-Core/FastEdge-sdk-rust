@@ -1,6 +1,6 @@
 {
   "expected": {
     "status": 200,
-    "bodyContains": "Username: test-username, Password: test-password"
+    "bodyContains": "Username: test-username, Password: set (13 bytes)"
   }
 }

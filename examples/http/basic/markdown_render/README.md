@@ -7,8 +7,9 @@ Demonstrates outbound HTTP fetch and content transformation: fetches a file from
 ## What it teaches
 
 - Making outbound HTTP requests from a FastEdge app with `fastedge::send_request`
-- Following HTTP redirects manually (301, 302, 303, 307, 308)
+- Following HTTP redirects manually (301, 302, 303, 307, 308), restricted to the configured origin
 - Transforming response bodies (Markdown → HTML)
+- Rendering untrusted Markdown safely (raw HTML escaped, unsafe link schemes removed)
 - Reading environment variables at request time
 - Method guard (405 for non-GET/HEAD)
 
@@ -17,7 +18,7 @@ Demonstrates outbound HTTP fetch and content transformation: fetches a file from
 | Variable | Required | Description |
 |---|---|---|
 | `BASE` | Yes | Origin base URL. The request path is appended: `BASE + path` |
-| `HEAD` | No | Optional HTML injected into `<head>` (e.g. a `<link>` stylesheet tag) |
+| `HEAD` | No | Optional HTML injected into `<head>` (e.g. a `<link>` stylesheet tag). Inserted as-is: it comes from the app's configuration, not from the document |
 
 ## Build
 
@@ -37,8 +38,17 @@ cargo build --release
 | Method is not GET or HEAD | 405 `This method is not allowed\n`, `Allow: GET, HEAD` |
 | Path is empty or `/` | 400 `Missing file path\n` |
 | Origin returns non-200 | Forwards the upstream status, empty body |
-| Origin returns a redirect | Follows the redirect (up to one level) and retries |
+| Origin redirects within `BASE`'s origin | Follows it (absolute or relative `Location`), up to 5 redirects |
+| Origin redirects to another origin (different scheme, host or port) | 502, empty body; the redirect is not followed |
+| More than 5 redirects | Forwards the last redirect status, empty body |
 | Normal request | 200 HTML page with rendered Markdown, `Content-Type: text/html` |
+
+## Safety
+
+The rendered page is served from the app's origin, so the fetched Markdown is treated as untrusted:
+
+- Raw HTML in the document (`<script>`, `<img onerror=…>`, …) is shown as escaped text, not passed through.
+- Link and image URLs may only be `http`, `https`, `mailto` or relative; any other scheme (`javascript:`, `data:`, …) is replaced with `#`.
 
 ## Example
 
@@ -61,5 +71,6 @@ HEAD='<link rel="stylesheet" href="https://cdn.example.com/style.css">'
 | `fastedge::send_request(req)` | Outbound HTTP request to origin |
 | `pulldown_cmark::Parser::new_ext` | Parse Markdown with tables and footnotes |
 | `pulldown_cmark::html::push_html` | Render Markdown AST to HTML string |
+| `Iterator::map(sanitize)` over parser events | Escape raw HTML and drop unsafe link schemes before rendering |
 | `std::env::var("BASE")` | Read required env var at request time |
-| `url::Url::parse` | Validate redirect `Location` header |
+| `url::Url::join` / `Url::origin` | Resolve the redirect `Location` and check it stays on `BASE`'s origin |

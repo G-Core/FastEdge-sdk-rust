@@ -4,6 +4,6 @@
     "headers": {
       "content-type": "application/json"
     },
-    "bodyContains": "\"secret_name\":\"TOKEN_SECRET\""
+    "bodyContains": "\"current\":{\"length\":17,\"set\":true}"
   }
 }

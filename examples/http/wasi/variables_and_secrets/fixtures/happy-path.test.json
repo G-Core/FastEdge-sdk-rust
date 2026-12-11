@@ -1,6 +1,6 @@
 {
   "appType": "http-wasm",
-  "description": "Returns USERNAME from env var and PASSWORD from secret in response body",
+  "description": "Returns USERNAME from env var and whether the PASSWORD secret is set, never its value",
   "request": {
     "method": "GET",
     "path": "/"

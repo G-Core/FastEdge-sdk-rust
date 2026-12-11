@@ -19,11 +19,23 @@ Unlike the [key_value](../key_value/) example there is no `store` parameter: the
 | `?action=purge` | Delete every key owned by this app; returns the number deleted. |
 | `?action=purgePrefix&prefix=<prefix>` | Delete this app's keys starting with `prefix`; returns the number deleted. |
 
-Defaults to `action=get` when `action` is omitted. All responses are JSON; errors return status 500 with `{"error": "..."}`.
+Defaults to `action=get` when `action` is omitted. All responses are JSON; errors return `{"error": "..."}`.
+
+## Admin token
+
+`get` and `exists` are open to anyone. Every action that changes the cache — `set`, `delete`, `incr`, `expire`, `purge`, `purgePrefix` — needs `Authorization: Bearer <ADMIN_TOKEN>`, where `ADMIN_TOKEN` is a secret of the app:
+
+| Request | Response |
+|---|---|
+| Valid token | The action runs |
+| Missing or wrong token | 401 `{"error": "Unauthorized"}` |
+| `ADMIN_TOKEN` secret not set | 403 `{"error": "Cache administration is disabled: ADMIN_TOKEN is not set"}` |
+
+The token is checked in every hook, so the cache stays closed even when the app is not enabled on the request-headers hook. When it is enabled, `on_http_request_headers` refuses the request with a local response, so it never reaches the origin. Otherwise `on_http_response_headers` replaces the origin's response with the 401/403 above, and `on_http_response_body`, where the action runs, refuses it again. A granted request is forwarded to the origin with its `Authorization` header: the response hook needs it, and on FastEdge nothing else set in `on_http_request_headers` reaches the later hooks without the client being able to forge it.
 
 ```sh
-curl 'https://<your-app>/?action=set&key=hits&value=0&ttl=60000'
-curl 'https://<your-app>/?action=incr&key=hits&delta=1'
+curl -H "Authorization: Bearer $ADMIN_TOKEN" 'https://<your-app>/?action=set&key=hits&value=0&ttl=60000'
+curl -H "Authorization: Bearer $ADMIN_TOKEN" 'https://<your-app>/?action=incr&key=hits&delta=1'
 curl 'https://<your-app>/?action=get&key=hits'
 ```
 
@@ -42,3 +54,4 @@ cargo build --release
 - `fastedge::proxywasm::cache::incr(key, delta)` — atomic counter update, returns the new value
 - `fastedge::proxywasm::cache::expire(key, ttl_ms)` — re-arm a key's expiry, returns whether the key existed
 - `fastedge::proxywasm::cache::purge()` / `purge_prefix(prefix)` — bulk delete, returns the number of keys removed
+- `fastedge::proxywasm::secret::get("ADMIN_TOKEN")` — admin token for the actions that change the cache

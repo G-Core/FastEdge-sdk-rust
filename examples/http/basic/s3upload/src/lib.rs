@@ -51,6 +51,11 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
         }
         Some(i) => i,
     };
+    if !is_valid_name(fname) {
+        return Response::builder()
+            .status(StatusCode::BAD_REQUEST)
+            .body(Body::from("Invalid object name\n"));
+    }
     if req.body().is_empty() {
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
@@ -66,7 +71,12 @@ fn main(req: Request<Body>) -> Result<Response<Body>, Error> {
     match env::var("MAX_FILE_SIZE").ok() {
         None => {}
         Some(l) => match l.parse::<usize>() {
-            Err(_) => {}
+            // A malformed limit must not silently disable the check.
+            Err(_) => {
+                return Response::builder()
+                    .status(StatusCode::INTERNAL_SERVER_ERROR)
+                    .body(Body::from("App misconfigured\n"));
+            }
             Ok(v) => {
                 if content.len() > v {
                     let msg = format!("File exceeds allowed limit of {} bytes\n", v);
@@ -128,7 +138,11 @@ fn prepare_s3(fname: &str) -> anyhow::Result<(Url, String)> {
     let region = env::var("REGION")?;
     let base_hostname = env::var("BASE_HOSTNAME")?;
     let bucket = env::var("BUCKET")?;
-    let scheme = env::var("SCHEME").unwrap_or_else(|_| "http".to_string());
+    let scheme = env::var("SCHEME").unwrap_or_else(|_| "https".to_string());
+    anyhow::ensure!(
+        scheme == "https" || scheme == "http",
+        "SCHEME must be https or http"
+    );
 
     /* set S3 request params */
     let host = region.clone() + "." + base_hostname.as_str();
@@ -141,4 +155,16 @@ fn prepare_s3(fname: &str) -> anyhow::Result<(Url, String)> {
     let signed_url = action.sign(Duration::from_secs(60 * 60));
 
     Ok((signed_url, host))
+}
+
+/// Reject object names that would escape the configured bucket. rusty-s3
+/// resolves `.` and `..` path segments in the object URL, so `../other/key`
+/// would otherwise target a different bucket. `%` is percent-encoded by
+/// rusty-s3, so `%2e%2e` stays a literal key inside the bucket.
+fn is_valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('/')
+        && !name.contains('\\')
+        && !name.chars().any(char::is_control)
+        && !name.split('/').any(|seg| seg == "." || seg == "..")
 }

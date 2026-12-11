@@ -1,0 +1,26 @@
+{
+  "appType": "proxy-wasm",
+  "description": "Markdown with raw HTML and a javascript: link \u2014 HTML escaped, link neutralised",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug",
+    "headers": {
+      "host": "example.com",
+      "content-type": "text/markdown",
+      "x-debugger-content": "body-only"
+    },
+    "body": "# Title\n\n<script>alert(1)</script>\n\nText <img src=x onerror=alert(2)> and [link](javascript:alert(3)) and [ok](https://example.com/).\n"
+  },
+  "properties": {
+    "request.path": "/unsafe.md"
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}

@@ -1,6 +1,6 @@
 use proxy_wasm::traits::*;
 use proxy_wasm::types::*;
-use pulldown_cmark::{Options, Parser};
+use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
 use std::env;
 
 const BAD_REQUEST: u32 = 400;
@@ -30,7 +30,9 @@ impl Context for HttpBody {}
 
 impl HttpContext for HttpBody {
     fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
-        self.set_http_request_header("Accept-Encoding", None); // don't want to process gzipped body
+        // Ask for an uncompressed body; the origin may still compress, which
+        // on_http_response_headers checks.
+        self.set_http_request_header("Accept-Encoding", Some("identity"));
         let Ok(base) = env::var("BASE") else {
             println!("BASE is not set - URL is not modified");
             return Action::Continue;
@@ -58,6 +60,15 @@ impl HttpContext for HttpBody {
 
     fn on_http_response_headers(&mut self, _: usize, _: bool) -> Action {
         println!("On response headers");
+        // The body is converted as text, so an encoded (e.g. gzip) body would
+        // be corrupted: pass it through unchanged instead.
+        if let Some(encoding) = self
+            .get_http_response_header("Content-Encoding")
+            .filter(|encoding| !encoding.trim().eq_ignore_ascii_case("identity"))
+        {
+            println!("Response is {} encoded, not converting", encoding);
+            return Action::Continue;
+        }
         if let Some(content_type) = self.get_http_response_header("Content-Type") {
             if content_type.starts_with("text/plain") || content_type.starts_with("text/markdown") {
                 println!("Response is markdown, converting to HTML");
@@ -85,14 +96,12 @@ impl HttpContext for HttpBody {
         let Some(body_bytes) = self.get_http_response_body(0, body_size) else {
             return Action::Continue;
         };
-        let Ok(md) = String::from_utf8(body_bytes) else {
-            return Action::Continue;
-        };
+        // Content-Type is already text/html, so never pass the original body
+        // through: decode invalid UTF-8 lossily and sanitize it like the rest.
+        let md = String::from_utf8_lossy(&body_bytes);
 
-        let parser = Parser::new_ext(
-            md.as_str(),
-            Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES,
-        );
+        let parser =
+            Parser::new_ext(&md, Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES).map(sanitize);
         let mut html = String::new();
         html.push_str("<!DOCTYPE html><html><body>");
         pulldown_cmark::html::push_html(&mut html, parser);
@@ -103,5 +112,60 @@ impl HttpContext for HttpBody {
         println!("Converted");
 
         Action::Continue
+    }
+}
+
+/// Makes Markdown safe to serve as HTML on this app's origin: raw HTML in the
+/// document is shown as text, and links and images may only point to http(s),
+/// mailto or relative URLs. Without this, a document containing `<script>` or
+/// `[x](javascript:...)` runs script for anyone who opens the rendered page.
+fn sanitize(event: Event<'_>) -> Event<'_> {
+    match event {
+        Event::Html(html) | Event::InlineHtml(html) => Event::Text(html),
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Link {
+            link_type,
+            dest_url: safe_url(dest_url),
+            title,
+            id,
+        }),
+        Event::Start(Tag::Image {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => Event::Start(Tag::Image {
+            link_type,
+            dest_url: safe_url(dest_url),
+            title,
+            id,
+        }),
+        other => other,
+    }
+}
+
+/// Keeps relative URLs and http, https and mailto ones; anything else becomes `#`.
+fn safe_url(url: CowStr<'_>) -> CowStr<'_> {
+    // A URL has a scheme only if a `:` comes before any `/`, `?` or `#`.
+    let Some(colon) = url.find(':') else {
+        return url;
+    };
+    if url[..colon].contains(['/', '?', '#']) {
+        return url;
+    }
+    // Browsers ignore whitespace and control characters inside the scheme
+    // ("java\tscript:"), so drop them before comparing.
+    let scheme: String = url[..colon]
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    match scheme.as_str() {
+        "http" | "https" | "mailto" => url,
+        _ => CowStr::Borrowed("#"),
     }
 }

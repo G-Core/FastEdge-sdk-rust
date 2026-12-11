@@ -1,22 +1,24 @@
 {
   "appType": "proxy-wasm",
-  "description": "Cache incr operation — calls proxy_cache_incr host function (runner gap expected)",
+  "description": "Cache incr operation — calls proxy_cache_incr host function with the admin token",
   "request": {
     "method": "GET",
-    "url": "http://fastedge-builtin.debug",
+    "url": "http://fastedge-builtin.debug/?action=incr&key=hits&delta=1",
     "headers": {
-      "host": "example.com"
+      "host": "example.com",
+      "authorization": "Bearer test-admin-token"
     },
     "body": ""
-  },
-  "properties": {
-    "request.query": "action=incr&key=hits&delta=1"
   },
   "response": {
     "headers": {
       "content-type": "text/plain"
     },
     "body": "upstream response"
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
   },
   "logLevel": 2,
   "wasm": {

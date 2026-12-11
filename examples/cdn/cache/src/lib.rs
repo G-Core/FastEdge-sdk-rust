@@ -19,9 +19,15 @@ Supports all cache operations via query parameters:
 
 Defaults to action=get if not specified. Omitting `ttl` on `set` stores the value
 with no expiry.
+
+`get` and `exists` are open. Every action that changes the cache (set, delete,
+incr, expire, purge, purgePrefix) needs `Authorization: Bearer <ADMIN_TOKEN>`,
+where ADMIN_TOKEN is a secret; while it is unset those actions answer 403. The
+check runs on the request headers, so a refused request never reaches the
+origin, and the Authorization header is removed before any request does.
 */
 
-use fastedge::proxywasm::cache;
+use fastedge::proxywasm::{cache, secret};
 use proxy_wasm::traits::*;
 use proxy_wasm::types::*;
 use serde_json::json;
@@ -50,8 +56,28 @@ struct CacheContext;
 
 impl Context for CacheContext {}
 
+/// Actions that change the cache and so need the admin token.
+const ADMIN_ACTIONS: &[&str] = &["set", "delete", "incr", "expire", "purge", "purgePrefix"];
+
 impl HttpContext for CacheContext {
+    fn on_http_request_headers(&mut self, _: usize, _: bool) -> Action {
+        // Refuse unauthorized admin actions early, before the origin is called.
+        // The response hooks check again, because that is where the action runs
+        // and this hook may not be enabled for the app.
+        let Some((status, msg)) = self.admin_refusal() else {
+            return Action::Continue;
+        };
+        self.send_refusal(status, msg);
+        Action::Pause
+    }
+
     fn on_http_response_headers(&mut self, _: usize, _: bool) -> Action {
+        // The status must be set here, before the headers are sent: the body
+        // hook can no longer change it. That hook refuses the action itself.
+        if let Some((status, msg)) = self.admin_refusal() {
+            self.send_refusal(status, msg);
+            return Action::Pause;
+        }
         // Remove content-length since we replace the body
         self.set_http_response_header("content-length", None);
         self.set_http_response_header("content-type", Some("application/json"));
@@ -70,13 +96,22 @@ impl HttpContext for CacheContext {
             .unwrap_or_default();
 
         if query.is_empty() {
-            self.send_error("App must be called with query parameters", body_size);
+            self.send_error(
+                b"500",
+                "App must be called with query parameters",
+                body_size,
+            );
             return Action::Continue;
         }
 
         let params: HashMap<&str, &str> = querystring::querify(&query).into_iter().collect();
 
         let action = params.get("action").copied().unwrap_or("get");
+
+        if let Some((status, msg)) = self.admin_refusal() {
+            self.send_error(status.to_string().as_bytes(), msg, body_size);
+            return Action::Continue;
+        }
 
         let result = match action {
             "get" => self.handle_get(&params),
@@ -96,7 +131,7 @@ impl HttpContext for CacheContext {
         let body = match result {
             Ok(json) => json,
             Err(msg) => {
-                self.send_error(&msg, body_size);
+                self.send_error(b"500", &msg, body_size);
                 return Action::Continue;
             }
         };
@@ -108,6 +143,43 @@ impl HttpContext for CacheContext {
 }
 
 impl CacheContext {
+    /// Replaces the response with a JSON error for a refused admin action.
+    fn send_refusal(&self, status: u32, msg: &str) {
+        println!("{}", msg);
+        let body = json!({ "error": msg }).to_string();
+        self.send_http_response(
+            status,
+            vec![
+                ("content-type", "application/json"),
+                ("www-authenticate", "Bearer"),
+            ],
+            Some(body.as_bytes()),
+        );
+    }
+
+    /// The status and message to refuse this request with, if it asks for an
+    /// action that changes the cache without a valid admin token.
+    fn admin_refusal(&self) -> Option<(u32, &'static str)> {
+        let query = self
+            .get_property(vec!["request.query"])
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .unwrap_or_default();
+        let params: HashMap<&str, &str> = querystring::querify(&query).into_iter().collect();
+        let action = params.get("action").copied().unwrap_or("get");
+        if !ADMIN_ACTIONS.contains(&action) {
+            return None;
+        }
+        let authorization = self.get_http_request_header("Authorization");
+        match admin_access(authorization.as_deref()) {
+            AdminAccess::Granted => None,
+            AdminAccess::Denied => Some((401, "Unauthorized")),
+            AdminAccess::Disabled => Some((
+                403,
+                "Cache administration is disabled: ADMIN_TOKEN is not set",
+            )),
+        }
+    }
+
     fn handle_get(&self, params: &HashMap<&str, &str>) -> Result<String, String> {
         let key = *params.get("key").ok_or("Missing required param 'key' for 'get' action")?;
         match cache::get(key) {
@@ -239,13 +311,47 @@ impl CacheContext {
         }
     }
 
-    fn send_error(&self, msg: &str, body_size: usize) {
+    fn send_error(&self, status: &[u8], msg: &str, body_size: usize) {
         println!("{}", msg);
         self.set_property(
             vec!["response.status"],
-            Some(b"500"),
+            Some(status),
         );
         let error_body = json!({"error": msg}).to_string();
         self.set_http_response_body(0, body_size, error_body.as_bytes());
     }
+}
+
+enum AdminAccess {
+    Granted,
+    Denied,
+    Disabled,
+}
+
+/// Checks an `Authorization: Bearer <token>` value against the `ADMIN_TOKEN` secret.
+fn admin_access(authorization: Option<&str>) -> AdminAccess {
+    let expected = match secret::get("ADMIN_TOKEN") {
+        Ok(Some(token)) if !token.is_empty() => token,
+        _ => return AdminAccess::Disabled,
+    };
+    match authorization.and_then(bearer_token) {
+        Some(token) if constant_time_eq(token.as_bytes(), &expected) => AdminAccess::Granted,
+        _ => AdminAccess::Denied,
+    }
+}
+
+/// Compares two byte strings in time independent of where they differ.
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// The token of a `Bearer` Authorization value; the scheme is case-insensitive.
+fn bearer_token(value: &str) -> Option<&str> {
+    let (scheme, token) = value.split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then(|| token.trim_start())
 }

@@ -1,0 +1,11 @@
+{
+  "expected": {
+    "status": 200,
+    "headers": {
+      "cache-control": "No-Store"
+    },
+    "logs": [
+      "Cache-Control: kept origin value 'No-Store'"
+    ]
+  }
+}

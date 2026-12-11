@@ -1,0 +1,31 @@
+{
+  "appType": "proxy-wasm",
+  "description": "Static asset the origin marked no-store (any case) — origin Cache-Control kept, not made public",
+  "request": {
+    "method": "GET",
+    "url": "http://fastedge-builtin.debug/logo.png",
+    "headers": {
+      "host": "example.com"
+    },
+    "body": ""
+  },
+  "origin": {
+    "builtIn": {
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "No-Store"
+      },
+      "body": ""
+    }
+  },
+  "dotenv": {
+    "enabled": true,
+    "path": "."
+  },
+  "logLevel": 2,
+  "wasm": {
+    "path": "<workspace>/.fastedge-debug/app.wasm",
+    "description": "Default debugger WASM binary"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "expected": {
     "status": 200,
-    "body": "Username: , Password: "
+    "body": "Username: , Password: not set"
   }
 }

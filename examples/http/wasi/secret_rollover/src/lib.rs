@@ -28,13 +28,17 @@ Usage as timestamps:
   A token's `iat` claim determines which password to validate against.
   get_effective_at("token-secret", claims.iat) returns the password
   that was effective when the token was issued.
+
+The response never contains secret values: it reports whether each value is
+set, its length, and whether the two are the same. The secret name is fixed;
+taking it from the request would let any caller probe the app's secrets.
 */
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::anyhow;
 use fastedge::secret;
-use serde_json::json;
+use serde_json::{json, Value};
 use wstd::http::body::Body;
 use wstd::http::{Request, Response};
 
@@ -53,11 +57,7 @@ async fn main(request: Request<Body>) -> anyhow::Result<Response<Body>> {
                 .as_secs() as u32
         });
 
-    let secret_name = request
-        .headers()
-        .get("x-secret-name")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("TOKEN_SECRET");
+    let secret_name = "TOKEN_SECRET";
 
     // Get the current secret value (latest slot)
     let current = secret::get(secret_name).map_err(|e| anyhow!("secret::get failed: {e}"))?;
@@ -69,8 +69,8 @@ async fn main(request: Request<Body>) -> anyhow::Result<Response<Body>> {
     let result = json!({
         "secret_name": secret_name,
         "slot": slot,
-        "current": current,
-        "effective_at_slot": effective,
+        "current": describe(&current),
+        "effective_at_slot": describe(&effective),
         "is_same": current == effective,
     });
 
@@ -78,4 +78,12 @@ async fn main(request: Request<Body>) -> anyhow::Result<Response<Body>> {
         .status(200)
         .header("content-type", "application/json")
         .body(Body::from(result.to_string()))?)
+}
+
+/// Describes a secret value without revealing it.
+fn describe(value: &Option<String>) -> Value {
+    match value {
+        Some(v) => json!({ "set": true, "length": v.len() }),
+        None => json!({ "set": false }),
+    }
 }

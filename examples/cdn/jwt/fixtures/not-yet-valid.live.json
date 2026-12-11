@@ -1,0 +1,9 @@
+{
+  "expected": {
+    "logs": [
+      "Token is invalid: ImmatureSignature"
+    ],
+    "status": 403,
+    "body": "Invalid token"
+  }
+}
