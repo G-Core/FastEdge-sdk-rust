@@ -1,6 +1,6 @@
 # FastEdge Rust SDK — Core API
 
-Reference for the `fastedge` crate. Covers the handler macros, body type, outbound HTTP, errors, and feature flags. For host services (key-value, secrets, dictionary), see [HOST_SERVICES.md](HOST_SERVICES.md).
+Reference for the `fastedge` crate. Covers the handler macros, body type, outbound HTTP, errors, and feature flags. For host services (key-value, secrets, dictionary, utilities, SQL database), see [HOST_SERVICES.md](HOST_SERVICES.md).
 
 ---
 
@@ -8,7 +8,7 @@ Reference for the `fastedge` crate. Covers the handler macros, body type, outbou
 
 ### Cargo.toml
 
-The current crate version is `0.4.0` (from `[workspace.package]` in the repository's `Cargo.toml`).
+The current crate version is `0.4.5` (from `[workspace.package]` in the repository's `Cargo.toml`).
 
 For `#[wstd::http_server]` (recommended):
 
@@ -25,7 +25,7 @@ For `#[fastedge::http]` (basic):
 
 ```toml
 [dependencies]
-fastedge = "0.4.0"
+fastedge = "0.4.5"
 anyhow   = "1"
 
 [lib]
@@ -147,7 +147,7 @@ fn <name>(req: fastedge::http::Request<fastedge::body::Body>) -> anyhow::Result<
 **Requirements:**
 
 - Accepts exactly one parameter of type `Request<Body>`.
-- Returns `Result<Response<Body>>`. Any `Result` whose error implements `Into<Box<dyn std::error::Error>>` (such as `anyhow::Result`) is accepted.
+- Returns `Result<Response<Body>>`. Any `Result` whose error type provides `to_string()` (such as `anyhow::Result`) is accepted.
 - The function name is not significant; `main` is conventional.
 - Build target: `wasm32-wasip1`.
 
@@ -211,7 +211,7 @@ pub struct Body { /* private fields */ }
 
 `fastedge::body::Body` wraps [`bytes::Bytes`](https://docs.rs/bytes) and carries a MIME content-type. The content-type is set at construction time based on the input data and cannot be changed after creation.
 
-`Body` implements `Deref<Target = bytes::Bytes>`, so all `Bytes` methods (`.len()`, `.is_empty()`, slicing, iteration) are available directly.
+`Body` implements `Deref<Target = bytes::Bytes>`, so all `Bytes` methods (`.len()`, `.is_empty()`, slicing, iteration) are available directly. `Body` also implements `Default`, which is equivalent to `Body::empty()`.
 
 ### Constructors
 
@@ -224,7 +224,7 @@ pub struct Body { /* private fields */ }
 | `Body::empty()`                            | `text/plain; charset=utf-8` | Zero-length body                                                   |
 | `Body::try_from(value: serde_json::Value)` | `application/json`          | Requires `json` feature; returns `Result<Body, serde_json::Error>` |
 
-```rust
+```rust,no_run
 use fastedge::body::Body;
 
 let text  = Body::from("hello");
@@ -254,7 +254,7 @@ assert_eq!(body.content_type(), "application/json");
 
 All methods from `bytes::Bytes` are available via `Deref`:
 
-```rust
+```rust,no_run
 use fastedge::body::Body;
 
 let body = Body::from("hello");
@@ -302,11 +302,13 @@ Sends a synchronous outbound HTTP request to a backend service and returns the r
 
 **Supported methods:** `GET`, `POST`, `PUT`, `DELETE`, `HEAD`, `PATCH`, `OPTIONS`. Any other method returns `Err(Error::UnsupportedMethod)`.
 
+Header values that are not valid UTF-8 are converted lossily (invalid bytes become `U+FFFD`) rather than causing an error.
+
 **Errors:**
 
 - `Error::UnsupportedMethod` — the request method is not in the supported set.
 - `Error::BindgenHttpError` — the host runtime rejected or failed the request.
-- `Error::InvalidBody` — the response body could not be decoded.
+- `Error::InvalidBody` — the response could not be assembled into a valid HTTP message.
 
 ```rust,no_run
 use anyhow::Result;
@@ -375,7 +377,7 @@ pub enum Error {
 | `UnsupportedMethod(http::Method)` | `send_request` was called with a method other than GET, POST, PUT, DELETE, HEAD, PATCH, or OPTIONS |
 | `BindgenHttpError`                | The host runtime returned an error during request execution                                        |
 | `HttpError(http::Error)`          | An error occurred constructing or parsing an HTTP message                                          |
-| `InvalidBody`                     | The request or response body could not be encoded or decoded                                       |
+| `InvalidBody`                     | The HTTP body is invalid or could not be processed                                                 |
 | `InvalidStatusCode(u16)`          | A status code outside the range 100–599 was encountered                                            |
 
 `Error` implements `std::error::Error` and `std::fmt::Display`. It is compatible with `anyhow` and `?` propagation.
@@ -401,23 +403,25 @@ fn fetch(uri: &str) -> Result<String, Error> {
 
 ## Feature Flags
 
-| Flag        | Default  | Effect                                                                             |
-| ----------- | -------- | ---------------------------------------------------------------------------------- |
-| `proxywasm` | enabled  | Enables the `fastedge::proxywasm` module for ProxyWasm ABI compatibility           |
-| `json`      | disabled | Enables `Body::try_from(serde_json::Value)` and adds `serde_json` as a dependency |
+| Flag        | Default  | Effect                                                                                                                                                                                                          |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proxywasm` | enabled  | Enables the `fastedge::proxywasm` module for ProxyWasm ABI compatibility                                                                                                                                        |
+| `json`      | disabled | Enables `Body::try_from(serde_json::Value)` and, together with `serde`, the typed SQL rows of `fastedge::db::sql` (`QueryAs::query_as`, `rows_as`). Adds `serde_json` and `serde` as dependencies |
+
+For the typed SQL row APIs enabled by `json`, see [HOST_SERVICES.md](HOST_SERVICES.md).
 
 Enable non-default features in `Cargo.toml`:
 
 ```toml
 [dependencies]
-fastedge = { version = "0.4.0", features = ["json"] }
+fastedge = { version = "0.4.5", features = ["json"] }
 ```
 
 Disable the default `proxywasm` feature if you do not need it:
 
 ```toml
 [dependencies]
-fastedge = { version = "0.4.0", default-features = false }
+fastedge = { version = "0.4.5", default-features = false }
 ```
 
 ---
@@ -468,6 +472,6 @@ fn main(req: Request<Body>) -> Result<Response<Body>> {
 
 ## See Also
 
-- [HOST_SERVICES.md](HOST_SERVICES.md) — Key-value store, secrets, and dictionary APIs
+- [HOST_SERVICES.md](HOST_SERVICES.md) — Key-value store, secrets, dictionary, utilities, and SQL database APIs
 - [quickstart.md](quickstart.md) — Getting started guide
 - [INDEX.md](INDEX.md) — Documentation index
