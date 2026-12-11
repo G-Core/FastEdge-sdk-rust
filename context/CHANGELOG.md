@@ -16,6 +16,7 @@ These changes address the second Copilot review on #96: decoding stays type-corr
 - Examples with a path dependency on the SDK record its version in their own lockfile. `release.yml` now runs `cargo update -p fastedge -p fastedge-derive` for each one, otherwise `build-examples` (`--locked`) fails after any bump. I checked this with a simulated bump to `0.5.0-beta.1`.
 - The batch example in HOST_SERVICES must not be a money transfer: a statement that matches zero rows still commits.
 - A JSON integer outside `i64`/`u64` (e.g. `18446744073709551617`) would be read as an `f64` and silently rounded. It is rejected with `QueryAsError::Decode`. Turning on serde_json's `arbitrary_precision` was rejected: Cargo unifies features, so it would change `serde_json` for every app that uses the SDK.
+- Only integer literals (no `.` or exponent) are range-checked. `18446744073709551617.0` and `…e0` are JSON floats and round through `f64`, like `0.1`. Rejecting inexact floats has no clean boundary short of `arbitrary_precision`, so it is documented instead.
 - The `release.yml` lockfile loop checks each manifest inside an `if`, so zero path examples no longer aborts the job under `set -euo pipefail`.
 
 ### Changes

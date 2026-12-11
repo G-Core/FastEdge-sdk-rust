@@ -652,7 +652,9 @@ Decoding fails with `QueryAsError::Decode` when:
 - Two result columns share a name. Alias one of them in the query.
 - A row's length differs from the column count.
 - A `json` / `jsonb` value does not parse as JSON, for example a number outside the `f64` range such as `1e400`.
-- A `json` / `jsonb` value contains an integer outside the `i64` / `u64` range. Such an integer is rejected instead of being rounded to a nearby value.
+- A `json` / `jsonb` value contains an integer literal (no `.` or exponent) outside the `i64` / `u64` range. Such an integer is rejected instead of being rounded to a nearby value.
+
+Integer literals in `json` / `jsonb` values decode exactly. Numbers written with `.` or an exponent are `f64` and round like any float.
 
 #### QueryAsError
 

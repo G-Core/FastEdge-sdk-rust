@@ -116,8 +116,9 @@ pub mod sql {
         ///
         /// Fails with [`QueryAsError::Decode`] if two columns share a name (alias one of them),
         /// a row's length differs from the column count, or a `json`/`jsonb` value does not
-        /// parse or holds a number it cannot represent exactly: `1e400` (outside the `f64`
-        /// range) or an integer outside the `i64`/`u64` range.
+        /// parse, holds a number outside the `f64` range (`1e400`), or holds an integer literal
+        /// (no `.` or exponent) outside the `i64`/`u64` range. Integer literals decode exactly;
+        /// numbers written with `.` or an exponent are `f64` and round like any float.
         pub fn rows_as<T: DeserializeOwned>(result: QueryResult) -> Result<Vec<T>, QueryAsError> {
             let mut names = std::collections::HashSet::with_capacity(result.columns.len());
             if let Some(c) = result
@@ -181,8 +182,9 @@ pub mod sql {
             })
         }
 
-        /// serde_json (without `arbitrary_precision`) reads an integer outside the `i64`/`u64`
-        /// range as an `f64`, silently changing its value. Finds such an integer in valid JSON.
+        /// serde_json (without `arbitrary_precision`) reads an integer literal outside the
+        /// `i64`/`u64` range as an `f64`, silently changing its value. Finds such a literal in
+        /// valid JSON. Tokens with `.` or an exponent are floats by design and are not checked.
         fn out_of_range_integer(s: &str) -> Option<&str> {
             let b = s.as_bytes();
             let (mut i, mut in_string) = (0, false);
