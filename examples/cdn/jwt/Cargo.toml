@@ -11,6 +11,6 @@ crate-type = ["cdylib"]
 [dependencies]
 proxy-wasm = "0.2.6"
 fastedge = { version = "0.4", features = ["proxywasm"] }
-jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 serde = { version = "1", features = ["derive"] }
 headers = "0.4"
