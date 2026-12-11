@@ -451,6 +451,8 @@ pub struct Store { /* ... */ }
 | `Store::zscan(key: &str, pattern: &str)`                | `Result<Vec<(Vec<u8>, f64)>, Error>` | Scan sorted-set members matching a pattern             |
 | `Store::bf_exists(key: &str, item: &str)`               | `Result<bool, Error>`                | Test whether an item is in a Bloom filter              |
 
+`zrange_by_score` and `zscan` return an empty `Vec` if the key does not exist. Sorted-set members may be empty — an empty member keeps its score. A host reply that is not a valid list of members and scores is returned as `Error::Other`; no placeholder entry is produced.
+
 #### `Error`
 
 ```rust,ignore
@@ -541,7 +543,7 @@ pub fn purge_prefix(prefix: &str) -> Result<u64, Error>
 | `purge()`                                           | `Result<u64, Error>`             | Delete all cache entries owned by the calling application                   |
 | `purge_prefix(prefix: &str)`                        | `Result<u64, Error>`             | Delete all cache entries whose key begins with `prefix`                     |
 
-`purge()` and `purge_prefix()` both return the number of keys that were deleted.
+`incr` initializes a missing key to `0` before incrementing, and returns an error if the stored value is not an integer. `purge()` and `purge_prefix()` both return the number of keys that were deleted.
 
 #### `Error`
 
@@ -614,7 +616,7 @@ pub fn get_effective_at(key: &str, at: u32) -> Result<Option<Vec<u8>>, u32>
 | `get(key: &str)`                       | `Result<Option<Vec<u8>>, u32>` | Get the current value of a secret                  |
 | `get_effective_at(key: &str, at: u32)` | `Result<Option<Vec<u8>>, u32>` | Get the secret value effective at a Unix timestamp |
 
-**Critical difference from the Component Model version**: The error type is `u32` (a raw host status code), not a typed `Error` enum. Map errors explicitly if you need to distinguish failure causes. `Ok(None)` indicates the secret is not configured.
+**Critical difference from the Component Model version**: The error type is `u32` (a raw host status code), not a typed `Error` enum. Map errors explicitly if you need to distinguish failure causes. `Ok(None)` indicates the secret is not configured. An unrecognized host status is returned as `Err(status)`; it does not abort the app.
 
 `get_effective_at` is useful for secret rotation: pass a past Unix timestamp to retrieve the version of a secret that was valid at that point in time.
 
@@ -673,11 +675,11 @@ Provides read-only key-value lookups for configuration data. Values are returned
 pub fn get(key: &str) -> Result<Option<String>, u32>
 ```
 
-| Result           | Meaning                                                                      |
-| ---------------- | ---------------------------------------------------------------------------- |
+| Result            | Meaning                                                                      |
+| ----------------- | ---------------------------------------------------------------------------- |
 | `Ok(Some(value))` | The key exists and the value is valid UTF-8                                  |
-| `Ok(None)`       | The key does not exist, or the value is not valid UTF-8                      |
-| `Err(status)`    | The host returned any other non-zero status; `status` is the raw host status |
+| `Ok(None)`        | The key does not exist, or the value is not valid UTF-8                      |
+| `Err(status)`     | The host returned any other non-zero status; `status` is the raw host status |
 
 **Critical difference from the Component Model version**: `fastedge::dictionary::get` returns `Option<String>`, while this function wraps the result in `Result<_, u32>`.
 
@@ -842,17 +844,17 @@ The `log` crate macros (`info!`, `warn!`, `error!`, etc.) work when `proxy_wasm:
 
 ## API Comparison: HTTP vs CDN
 
-| Service       | HTTP Apps (Component Model)                                         | CDN Apps (ProxyWasm)                                                               |
-| ------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Key-Value     | `fastedge::key_value::Store`                                        | `fastedge::proxywasm::key_value::Store`                                            |
-| Cache         | `fastedge::cache`                                                   | `fastedge::proxywasm::cache`                                                       |
-| Secrets       | `fastedge::secret::get`                                             | `fastedge::proxywasm::secret::get`                                                 |
-| Dictionary    | `fastedge::dictionary::get`                                         | `fastedge::proxywasm::dictionary::get`                                             |
-| Diagnostics   | `fastedge::utils::set_user_diag`                                    | `fastedge::proxywasm::utils::set_user_diag`                                        |
-| Error types   | Typed `Error` enums                                                 | `u32` status codes (secret, dictionary, utils) or typed `Error` (key_value, cache) |
-| Cargo feature | None required                                                       | `features = ["proxywasm"]`                                                         |
-| Build target  | `wasm32-wasip1` (basic) / `wasm32-wasip2` (wstd)                    | `wasm32-wasip1`                                                                    |
-| Handler       | `#[wstd::http_server]` (recommended) / `#[fastedge::http]` (basic)  | `proxy_wasm::main!` + traits                                                       |
+| Service       | HTTP Apps (Component Model)                                        | CDN Apps (ProxyWasm)                                                               |
+| ------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Key-Value     | `fastedge::key_value::Store`                                       | `fastedge::proxywasm::key_value::Store`                                            |
+| Cache         | `fastedge::cache`                                                  | `fastedge::proxywasm::cache`                                                       |
+| Secrets       | `fastedge::secret::get`                                            | `fastedge::proxywasm::secret::get`                                                 |
+| Dictionary    | `fastedge::dictionary::get`                                        | `fastedge::proxywasm::dictionary::get`                                             |
+| Diagnostics   | `fastedge::utils::set_user_diag`                                   | `fastedge::proxywasm::utils::set_user_diag`                                        |
+| Error types   | Typed `Error` enums                                                | `u32` status codes (secret, dictionary, utils) or typed `Error` (key_value, cache) |
+| Cargo feature | None required                                                      | `features = ["proxywasm"]`                                                         |
+| Build target  | `wasm32-wasip1` (basic) / `wasm32-wasip2` (wstd)                   | `wasm32-wasip1`                                                                    |
+| Handler       | `#[wstd::http_server]` (recommended) / `#[fastedge::http]` (basic) | `proxy_wasm::main!` + traits                                                       |
 
 ## See Also
 

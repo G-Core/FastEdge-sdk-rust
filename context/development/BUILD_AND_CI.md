@@ -67,8 +67,18 @@ Triggered on every push. Steps:
 4. **Build**: `cargo build --release --all-features`
 5. **Documentation**: `cargo doc`
 6. **Lint**: `cargo clippy --all-targets --all-features`
+7. **Tests**: unit tests and doctests on the host target (the default target in `.cargo/config.toml` is `wasm32-wasip1`, which cannot run them): `cargo test --workspace --all-features --target <host>`, plus the unit tests with `--no-default-features`. Doctest-only crates (`anyhow`, `proxy-wasm`, `wstd`) are dev-dependencies. Doctests for code that defines its own entry point (`#[fastedge::http] fn main(req)`, `proxy_wasm::main!`) carry a hidden `# #![no_main]` line.
+8. **Strict check without default features**: `cargo check --no-default-features` (with and without `json`). Code used only by the `proxywasm` feature (e.g. `helper::deserialize_list`) must be gated on it, or `-Dwarnings` fails on dead code.
+
+A second job, **audit-examples**, runs `cargo audit` on every example `Cargo.lock` (the `rustsec/audit-check` step only scans the root lockfile). Only vulnerabilities fail it; unmaintained and yanked crates are warnings. `RUSTSEC-2023-0071` (`rsa`) is ignored for `examples/cdn/jwt` only: the example uses HS256 and never runs an RSA operation.
 
 Environment: `RUSTFLAGS="-Dwarnings"` — all warnings treated as errors.
+
+## Build Examples (`.github/workflows/build-examples.yaml`)
+
+Builds every example (`examples/cdn/*` and `examples/http/basic/*` for `wasm32-wasip1`, `examples/http/wasi/*` for `wasm32-wasip2`) on stable Rust, **against the SDK in the checkout**: for examples that depend on `fastedge`, it runs `cargo update --package fastedge` and `cargo build --locked` with `--config 'patch.crates-io.fastedge.path="$GITHUB_WORKSPACE"'`. All other dependencies stay pinned by the example's own `Cargo.lock`; the repository files are not changed. `./build-examples.sh` does the same locally and restores each example's `Cargo.lock` afterwards (`FASTEDGE_FROM_REGISTRY=1` builds against crates.io instead).
+
+If `fastedge` still resolves from crates.io after the update (the patch was not used), the job fails. This happens when the SDK version moves past the example's requirement, e.g. after a release bumps the workspace to 0.5.0 while examples still ask for `fastedge = "0.4"`: bump the examples' requirement together with the release.
 
 ---
 
@@ -140,13 +150,15 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-fastedge = { path = "../../../.." }
+fastedge = "0.4"
 anyhow = "1.0"
 ```
 
+Examples depend on the published crate so they can be copied out of the repository unchanged; CI builds them against the repository SDK (see Build Examples above).
+
 **CRITICAL: The `[workspace]` line is required.** Without it, Cargo walks up the directory tree, finds the root `Cargo.toml`, and fails because the example isn't listed as a workspace member. This breaks standalone builds from within the example directory (e.g., from IDE extensions or `cd examples/http/basic/hello_world && cargo build`).
 
-Build: `cargo build --release --package hello-world`
+Build (from the example directory): `cargo build --release --target wasm32-wasip1`
 Output: `target/wasm32-wasip1/release/hello_world.wasm`
 
 ---

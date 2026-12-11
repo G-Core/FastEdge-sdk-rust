@@ -22,6 +22,8 @@
 /// or `None` if the buffer does not hold a complete list in this format (for
 /// example a truncated reply or counts and sizes that point past its end).
 /// An empty buffer is an empty list.
+// Only the ProxyWasm KV wrappers decode host lists.
+#[cfg(feature = "proxywasm")]
 pub(crate) fn deserialize_list(bytes: &[u8]) -> Option<Vec<&[u8]>> {
     if bytes.is_empty() {
         return Some(Vec::new());
@@ -53,10 +55,43 @@ pub(crate) fn deserialize_list(bytes: &[u8]) -> Option<Vec<&[u8]>> {
     Some(list)
 }
 
+/// Converts an HTTP header value to the `string` the FastEdge WIT interface
+/// requires.
+///
+/// A value that is valid UTF-8 is kept as is. Any other value (obs-text) is
+/// mapped byte by byte to the character U+0000..=U+00FF with the same number
+/// (the ISO-8859-1 / WHATWG "isomorphic decode" mapping). This is not a guess
+/// that the value is Latin-1 (headers carry no charset): it is the only mapping
+/// that accepts any bytes and keeps distinct values distinct, where `U+FFFD`
+/// replacement would merge them. The host sends the resulting characters as
+/// UTF-8, so such a value does not keep its exact bytes on the wire, and the
+/// recipient cannot tell it apart from the same text sent as UTF-8.
+pub(crate) fn header_value_to_string(value: &[u8]) -> String {
+    match std::str::from_utf8(value) {
+        Ok(value) => value.to_owned(),
+        Err(_) => value.iter().map(|&b| char::from(b)).collect(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn test_header_value_to_string() {
+        assert_eq!(header_value_to_string(b"text/plain"), "text/plain");
+        assert_eq!(header_value_to_string("café".as_bytes()), "café");
+        assert_eq!(header_value_to_string(b"caf\xe9"), "café");
+        assert_eq!(header_value_to_string(b"caf\xe8"), "cafè");
+        // invalid UTF-8 is decoded byte by byte, so it is not mixed with UTF-8
+        assert_eq!(
+            header_value_to_string(b"\xc3\xa9\xff"),
+            "\u{c3}\u{a9}\u{ff}"
+        );
+        assert_eq!(header_value_to_string(b""), "");
+    }
+
+    #[cfg(feature = "proxywasm")]
     fn serialize_list(list: Vec<&[u8]>) -> Vec<u8> {
         let size = list.iter().fold(4, |size, v| size + v.len() + 5);
 
@@ -74,6 +109,7 @@ mod tests {
         bytes
     }
 
+    #[cfg(feature = "proxywasm")]
     #[test]
     fn test_serialize_list() {
         let list = vec![
@@ -88,6 +124,7 @@ mod tests {
         assert_eq!(list, deserialized);
     }
 
+    #[cfg(feature = "proxywasm")]
     #[test]
     fn test_empty_lists() {
         assert_eq!(Some(vec![]), deserialize_list(&[]));
@@ -99,6 +136,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "proxywasm")]
     #[test]
     fn test_invalid_lists() {
         let valid = serialize_list(vec![b"hello", b"world"]);

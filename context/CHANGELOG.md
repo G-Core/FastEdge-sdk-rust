@@ -4,6 +4,48 @@ This file tracks agent decisions, architectural changes, and context for future 
 
 ---
 
+## [2026-12-10] — CI runs tests, audits examples, builds examples against the repo SDK (FAST-43)
+
+### Overview
+CI now runs unit tests and doctests, checks the build without default features, scans every example lockfile with RustSec, and builds the examples against the SDK in the checkout.
+
+### Decisions
+- Examples keep `fastedge = "0.4"` from crates.io (copyable as is), but Build Examples patches `fastedge` to the checkout (`cargo update --package fastedge` + `--locked` build with `patch.crates-io`). Chosen with the user over keeping the crates.io build (never tests the SDK being changed) or running both (one of the two always fails between a breaking change and its release). The job fails if the patch is not used, so a version bump that leaves examples behind cannot silently fall back to crates.io.
+- This immediately caught `examples/cdn/large_env_variable` breaking on the `proxywasm::dictionary::get` `Result` API (#101); adapted here. It now builds only against the repo SDK until 0.5.0 is released.
+- Doctests: dev-dependencies `anyhow`, `proxy-wasm`, `wstd` instead of `ignore`, so the examples are compiled. Handlers named `main` and `proxy_wasm::main!` (which defines `extern "C" fn main` on native targets) get a hidden `# #![no_main]`; the visible examples are unchanged. The Component Model `dictionary` example was wrong (`get` returns `Option<String>`) and is fixed.
+- `helper::deserialize_list` and its tests are gated on `proxywasm`, so `--no-default-features` builds with `-Dwarnings`.
+- Example audit uses `cargo audit` per lockfile; only vulnerabilities fail. `RUSTSEC-2023-0071` (`rsa`, HS256-only `cdn/jwt`) is ignored for that lockfile only.
+- Example lockfiles are not refreshed to `fastedge` 0.4.5 here: CI no longer uses the locked `fastedge`, and Dependabot (#103) keeps it current.
+
+### Changes
+- `.github/workflows/ci.yaml` — tests and doctests on the host target, `--no-default-features` checks, `audit-examples` job
+- `.github/workflows/build-examples.yaml` — one step that builds all examples against the repo SDK
+- `Cargo.toml` — doctest dev-dependencies
+- `src/lib.rs`, `src/proxywasm/cache.rs`, `src/proxywasm/key_value.rs` — doctests compile
+- `src/helper.rs` — `deserialize_list` behind `proxywasm`
+- `examples/cdn/large_env_variable/src/lib.rs` — handles `dictionary::get` as `Result`
+- `context/development/BUILD_AND_CI.md` — CI, Build Examples, example dependency pattern
+
+---
+
+## [2026-12-10] — Header values and sorted-set decoding (FAST-43)
+
+### Overview
+Non-UTF-8 header values are no longer corrupted, and sorted-set replies keep empty members and reject truncated entries.
+
+### Decisions
+- Header values (WIT `string`): valid UTF-8 is kept as is; any other value is mapped byte by byte to U+0000..=U+00FF (the Latin-1 / WHATWG isomorphic-decode mapping) instead of `from_utf8_lossy`. This is not an assumption that headers are Latin-1 (they carry no charset): it is the only byte-to-char mapping that accepts any bytes and keeps distinct values distinct. It is not reversible for the recipient: the host sends UTF-8, so `caf\xE9` arrives as the same `café` a UTF-8 value would. Windows-1252 (5 undefined bytes) and charset detection (unreliable on short values) were rejected. Chosen with the user over keeping lossy (loses information, merges distinct values), rejecting (breaks apps that forward obs-text from origins) and dropping the header. Exact bytes still cannot cross the WIT `string` boundary: the host sends the characters as UTF-8. Applies to `#[fastedge::http]` responses and `send_request` requests only; `wstd` / `wasi:http` carries bytes.
+- Sorted sets: `split_score` replaces the `len > 8` check, so an empty member keeps its score instead of becoming `(vec![], 0.0)`, and an entry shorter than 8 bytes fails the whole reply with `Error::Other("invalid list returned by host")` instead of a placeholder.
+
+### Changes
+- `src/helper.rs` — `header_value_to_string` and tests
+- `src/lib.rs`, `src/http_client.rs` — use it; tests expect `café` for `caf\xE9`
+- `src/proxywasm/key_value.rs` — `split_score` shared by `zrange_by_score` and `zscan`, tests, rustdoc
+- `fastedge-plugin-source/.generation-config.md`, `context/architecture/SDK_ARCHITECTURE.md`, `context/architecture/HOST_SDK_CONTRACT.md` — new behavior
+- `docs/` regenerated
+
+---
+
 ## [2026-12-10] — CI: remove the repo FOSSA workflow
 
 ### Overview
