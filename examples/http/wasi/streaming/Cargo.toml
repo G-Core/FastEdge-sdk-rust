@@ -11,4 +11,4 @@ crate-type = ["cdylib"]
 [dependencies]
 wstd = "0.6"
 anyhow = "1"
-futures-lite = "1"
+futures-lite = "2"
