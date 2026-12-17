@@ -9,7 +9,7 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-fastedge = "0.4"
+fastedge = "=0.5.0-beta.1"
 anyhow = "1"
 querystring = "1.1"
 urlencoding = "2.1"
