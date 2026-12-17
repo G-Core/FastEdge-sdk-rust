@@ -10,5 +10,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 wstd = "0.6"
-fastedge = "=0.5.0-beta.1"
+fastedge = "0.5"
 anyhow = "1"
