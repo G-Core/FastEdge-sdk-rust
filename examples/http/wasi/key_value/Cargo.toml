@@ -9,7 +9,7 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-wstd = "0.6"
+wstd = "0.7"
 fastedge = "0.5"
 anyhow = "1"
 querystring = "1.1"
