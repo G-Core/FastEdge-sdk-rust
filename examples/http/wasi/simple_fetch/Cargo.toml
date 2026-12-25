@@ -10,7 +10,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-wstd = "0.6"
+wstd = "0.7"
 anyhow = "1"
 
 [package.metadata.component]
