@@ -9,7 +9,7 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-wstd = "0.6"
+wstd = "0.7"
 fastedge = { path = "../../../..", features = ["json"] }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
